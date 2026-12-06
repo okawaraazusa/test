@@ -1,0 +1,2678 @@
+<!doctype html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>AI育成シミュレーター</title>
+    <style>
+        :root {
+            --navy: #07557a;
+            --cyan: #9bdde7;
+            --bg: #f3fbfc;
+            --ink: #173241;
+            --line: #dcebed;
+            --card: #fff;
+            --soft: #edf6f7;
+            --warn: #fff8dd;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans JP", sans-serif;
+            color: var(--ink);
+            background: linear-gradient(135deg, #eefcfa, #f7f8ff);
+        }
+        button, input, textarea, select { font: inherit; }
+        .hidden { display: none !important; }
+        .top {
+            height: 64px;
+            background: var(--cyan);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 5%;
+            position: sticky;
+            top: 0;
+            z-index: 4;
+        }
+        .brand {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            font-weight: 800;
+        }
+        .logo {
+            background: var(--navy);
+            color: white;
+            border-radius: 10px;
+            padding: 8px;
+        }
+        .top button, .btn {
+            border: 0;
+            border-radius: 9px;
+            padding: 10px 16px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .primary { background: var(--navy); color: #fff; }
+        .ghost { background: #fff; color: var(--navy); border: 1px solid var(--line); }
+        .wrap { max-width: 1120px; margin: 28px auto; padding: 0 20px; }
+        .auth {
+            max-width: 420px;
+            margin: 9vh auto;
+            background: white;
+            border-radius: 18px;
+            padding: 34px;
+            box-shadow: 0 18px 50px #13405c18;
+        }
+        .auth h1 { text-align: center; margin: 8px; }
+        .auth p { text-align: center; color: #617581; }
+        .field { margin: 14px 0; }
+        .field label {
+            display: block;
+            font-weight: 700;
+            font-size: 13px;
+            margin-bottom: 6px;
+        }
+        .field input,
+        .field textarea,
+        .field select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cfdfe3;
+            border-radius: 8px;
+            background: white;
+        }
+        .field textarea { min-height: 110px; resize: vertical; }
+        .grid3 { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 18px; }
+        .card {
+            background: white;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 10px 30px #163a4b0c;
+        }
+        .card h2, .card h3 { margin-top: 0; }
+        .meter {
+            height: 8px;
+            background: #e9f0f1;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .meter > i {
+            display: block;
+            height: 100%;
+            background: var(--navy);
+        }
+        .nav {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+        .nav button.active { background: var(--navy); color: white; }
+        .app-layout > .nav button[data-page="home"]:not(.active) { background: #d9f3fa; color: var(--navy); }
+        .mission li {
+            background: #fff;
+            border: 1px solid var(--line);
+            border-radius: 9px;
+            margin: 8px 0;
+            padding: 10px;
+            list-style: none;
+        }
+        .chatbox {
+            height: 420px;
+            overflow: auto;
+            background: linear-gradient(#f2f8f9, #f5f5fb);
+            border-radius: 14px;
+            padding: 16px;
+        }
+        .bubble {
+            max-width: 82%;
+            padding: 11px 14px;
+            border-radius: 14px;
+            margin: 9px 0;
+            white-space: pre-wrap;
+        }
+        .me { margin-left: auto; background: var(--navy); color: white; }
+        .ai { background: white; border: 1px solid var(--line); }
+        .sendrow { display: flex; gap: 8px; margin-top: 10px; }
+        .sendrow input {
+            flex: 1;
+            padding: 13px;
+            border: 1px solid #cbdde1;
+            border-radius: 10px;
+        }
+        .eval {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+        /* 評価ボタンをナビゲーションと同じ角丸・配色に統一 */
+        .eval button { background: #d9f3fa; color: var(--navy); border: 0; border-radius: 9px; padding: 11px 16px; font-weight: 700; cursor: pointer; }
+        .eval button:disabled { opacity: .55; cursor: wait; }
+        #evalarea { margin-top: 16px; }
+        #evalarea .eval { gap: 10px; }
+        #evalarea .eval-status { margin: 12px 0; color: var(--navy); }
+        #evalarea .eval-error, #relearn .relearn-error { color: #b83232; margin: 10px 0; }
+        #relearn { margin-top: 18px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: #f7fbfc; }
+        #relearn h3 { margin-top: 0; }
+        #relearn .relearn-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+        .history { border-left: 3px solid var(--cyan); padding-left: 16px; }
+        .history article {
+            background: white;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            padding: 14px;
+            margin: 12px 0;
+        }
+        /* 育成記録：カードをクリックして詳細を開閉 */
+        #historybox details.history-entry {
+            background: #fff; border: 1px solid var(--line);
+            border-radius: 12px; margin: 12px 0; overflow: hidden;
+        }
+        #historybox .history-entry > summary {
+            display: block; position: relative; padding: 16px 42px 16px 16px;
+            cursor: pointer; list-style: none; overflow-wrap: anywhere;
+        }
+        #historybox .history-entry > summary::-webkit-details-marker { display: none; }
+        #historybox .history-entry > summary::after {
+            content: '＋'; position: absolute; right: 16px; top: 16px;
+            color: var(--navy); font-size: 20px; font-weight: 700;
+        }
+        #historybox .history-entry[open] > summary::after { content: '−'; }
+        #historybox .history-entry > summary:hover { background: #f3fbfc; }
+        #historybox .history-entry > summary:focus-visible { outline: 3px solid #39b6d1; outline-offset: -3px; }
+        #historybox .history-entry-preview { margin: 8px 0 0; white-space: pre-wrap; line-height: 1.6; }
+        #historybox .history-entry-detail {
+            border-top: 1px solid var(--line); padding: 14px 16px 18px;
+            background: #f9fcfd;
+        }
+        #historybox .history-entry-detail p { margin: 8px 0 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+        #historybox .history-entry-detail p:last-child { margin-bottom: 0; }
+        #historybox .history-entry-detail strong { color: var(--navy); }
+        .notice {
+            background: var(--warn);
+            border: 1px solid #f1df9e;
+            padding: 12px;
+            border-radius: 10px;
+        }
+        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .home-history { max-height: 410px; overflow-y: auto; }
+        .home-history article {
+            border-bottom: 1px solid var(--line);
+            padding: 11px 0;
+            overflow-wrap: anywhere;
+        }
+        .home-history article:last-child { border-bottom: 0; }
+        .home-history p {
+            margin: 5px 0 0;
+            font-size: 13px;
+            white-space: pre-wrap;
+            line-height: 1.55;
+        }
+        .home-history small { color: #617581; }
+        .quizq {
+            padding: 14px;
+            background: #f7fbfc;
+            border-radius: 10px;
+            margin: 10px 0;
+        }
+        @media (max-width: 800px) {
+            .grid3 { grid-template-columns: 1fr; }
+            .row { grid-template-columns: 1fr; }
+            .top { padding: 0 16px; }
+            .wrap { margin-top: 16px; }
+        }
+        .avatar-preview {
+            display: block;
+            width: 110px;
+            height: 110px;
+            max-width: 100%;
+            object-fit: contain;
+            margin: 10px auto;
+            border-radius: 12px;
+            background: #f7fbff;
+        }
+        .avatar-hint {
+            font-size: 12px;
+            color: #617581;
+            text-align: center;
+        }
+
+        /* Responsive desktop and laptop layout */
+        html { width: 100%; }
+        body { min-width: 0; overflow-x: hidden; }
+        #app, .page, .card, .grid3 > *, .row > * { min-width: 0; }
+        .wrap {
+            width: min(100% - 48px, 1480px);
+            max-width: none;
+            margin: clamp(16px, 2vw, 32px) auto;
+            padding: 0;
+        }
+        .top { min-height: 64px; height: auto; gap: 14px; padding: 12px clamp(16px, 3vw, 48px); }
+        .top > div { min-width: 0; }
+        .top > div:last-child { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+        .brand { min-width: 0; }
+        .top-ai-name { overflow-wrap: anywhere; }
+        #home .character-heading { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; margin-bottom: 12px; }
+        #home .character-heading h3 { margin: 0; }
+        #home .character-heading .character-name { margin: 0; font-size: inherit; font-weight: inherit; text-align: left; }
+        .grid3 {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+            gap: clamp(12px, 1.5vw, 24px);
+            align-items: stretch;
+        }
+        .card { min-width: 0; overflow-wrap: anywhere; padding: clamp(16px, 1.8vw, 26px); }
+        .row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .sendrow { min-width: 0; }
+        .sendrow input { min-width: 0; }
+        .field input, .field textarea, .field select, .row select { min-width: 0; max-width: 100%; }
+        .nav { gap: 8px; }
+        .nav button { flex: 0 1 auto; }
+        .chatbox { height: clamp(300px, 48vh, 620px); }
+        .home-history { max-height: min(48vh, 480px); }
+        .quizq, .history article { max-width: 100%; overflow-wrap: anywhere; }
+        .auth { width: min(420px, calc(100% - 32px)); margin: clamp(28px, 8vh, 90px) auto; }
+        @media (min-width: 1500px) {
+            .wrap { width: min(100% - 96px, 1600px); }
+        }
+        @media (max-width: 1050px) {
+            .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .grid3 > :last-child { grid-column: 1 / -1; }
+            .home-history { max-height: 300px; }
+        }
+        @media (max-width: 680px) {
+            .wrap { width: calc(100% - 28px); margin: 16px auto; }
+            .grid3 { grid-template-columns: minmax(0, 1fr); }
+            .grid3 > :last-child { grid-column: auto; }
+            .row { grid-template-columns: minmax(0, 1fr); }
+            .top { align-items: flex-start; flex-wrap: wrap; }
+            .top > div:last-child { width: 100%; justify-content: space-between; }
+            .nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .nav button { width: 100%; padding: 10px 8px; }
+            .sendrow { flex-wrap: wrap; }
+            .sendrow input { flex: 1 1 100%; }
+            .sendrow button { flex: 1 1 auto; }
+            .card { padding: 16px; }
+            .chatbox { height: 350px; }
+        }
+
+        /* Left navigation and vertically stacked home overview */
+        .app-layout {
+            display: grid;
+            grid-template-columns: clamp(172px, 17vw, 230px) minmax(0, 1fr);
+            gap: clamp(18px, 2.5vw, 36px);
+            align-items: start;
+        }
+        .app-layout > .nav {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
+            margin: 0;
+            position: sticky;
+            top: 88px;
+            min-width: 0;
+        }
+        .app-layout > .nav button {
+            width: 100%;
+            text-align: left;
+            padding: 13px 16px;
+            flex: none;
+        }
+        .main-content { min-width: 0; min-height: 0; }
+        #home { min-height: 0; }
+        #home .grid3 {
+            display: grid;
+            grid-template-columns: minmax(0, 1.65fr) minmax(240px, 1fr);
+            align-items: stretch;
+            min-height: 0;
+        }
+        #home .home-left-column {
+            display: flex;
+            flex-direction: column;
+            gap: clamp(12px, 1.5vw, 24px);
+            min-width: 0;
+        }
+        #home .home-left-column > .card { width: 100%; }
+        #home .home-left-column > .card:last-child {
+            flex: 1;
+            background: transparent;
+            border: 0;
+            box-shadow: none;
+        }
+        #home .status-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 64px; }
+        #home .status-heading h3 { margin: 0; }
+        #home .status-heading #stats { margin: 0; }
+        #home .status-heading + #level { display: inline-block; margin-top: 16px; }
+        #home .grid3 > .card:last-child { display: flex; flex-direction: column; }
+        #home .grid3 > .card:last-child .home-history { flex: 1; max-height: none; min-height: 0; overflow-y: auto; }
+
+        /* 育成記録をカードの下まで表示し、余白を減らす */
+        #home .grid3 > .card:last-child { min-height: 0; overflow: hidden; }
+        #home .grid3 > .card:last-child .home-history { height: 100%; max-height: none; overflow-y: auto; }
+        #home .home-history article { padding: 15px 0; }
+        /* 記録が増えてもカード全体が画面外に伸びないようにする */
+        @media (min-width: 961px) {
+            #home .grid3 {
+                height: clamp(500px, calc(100dvh - 185px), 720px);
+                min-height: 0;
+            }
+            #home .home-left-column,
+            #home .grid3 > .card:last-child { min-height: 0; }
+            #home .grid3 > .card:last-child .home-history {
+                flex: 1 1 0;
+                height: auto;
+                min-height: 0;
+                overflow-y: auto;
+                overscroll-behavior: contain;
+            }
+        }
+        /* キャラクター名と自己紹介 */
+        #home .character-heading { width: 100%; justify-content: flex-start; align-self: stretch; }
+        #home .character-heading h3 { text-align: left; margin: 0 0 12px; align-self: flex-start; }
+        #home .character-name { margin: 6px 0 12px; text-align: center; font-size: 1.35rem; font-weight: 700; overflow-wrap: anywhere; }
+        #home .character-speech {
+            position: relative; max-width: min(100%, 420px); width: max-content;
+            padding: 14px 20px; margin: 0 auto 16px; border: 2px solid var(--cyan);
+            border-radius: 20px; background: #fff; text-align: center;
+            line-height: 1.6; overflow-wrap: anywhere;
+        }
+        #home .character-speech::after {
+            content: ''; position: absolute; left: 50%; bottom: -11px;
+            width: 17px; height: 17px; background: #fff;
+            border-right: 2px solid var(--cyan); border-bottom: 2px solid var(--cyan);
+            transform: translateX(-50%) rotate(45deg);
+        }
+        /* ホームの左右カラムの下端を揃え、キャラクター画像を大きく表示 */
+        #home .grid3 { min-height: 0; }
+        #home .home-left-column > .card:last-child {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        #home .home-left-column > .card:last-child h3 { align-self: flex-start; }
+        #home #homeAvatar {
+            width: clamp(160px, 21vw, 300px);
+            height: clamp(160px, 21vw, 300px);
+            max-width: 100%;
+            object-fit: contain;
+            background: transparent;
+        }
+        #home .grid3 > .card { min-width: 0; }
+        @media (max-width: 960px) {
+            .app-layout { grid-template-columns: 170px minmax(0, 1fr); gap: 16px; }
+            #home .grid3 { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+            #home #homeAvatar { width: min(65vw, 260px); height: min(65vw, 260px); }
+            #home .grid3 > .card:last-child .home-history { flex: none; height: auto; max-height: min(380px, 45dvh); }
+        }
+        @media (max-width: 680px) {
+            .app-layout { display: block; }
+            .main-content, #home { min-height: 0; }
+            .app-layout > .nav {
+                position: static;
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                margin-bottom: 20px;
+            }
+            .app-layout > .nav button { text-align: center; padding: 11px 8px; }
+        }
+
+        /* ホームのレベルゲージ：少し太く、青系グラデーションに */
+        #home .meter { height: 13px; border-radius: 999px; }
+        #home .meter > i {
+            border-radius: inherit;
+            background: linear-gradient(90deg, #45c8df 0%, #168fc5 55%, #07557a 100%);
+        }
+        /* 浮遊キャラクターの足元に柔らかな影を置く */
+        #home .character-stage { position: relative; }
+        #home .character-stage::after {
+            content: "";
+            position: absolute;
+            right: 5%;
+            bottom: -7px;
+            width: 48%;
+            height: 18px;
+            border-radius: 50%;
+            background: rgba(20, 62, 85, .18);
+            filter: blur(9px);
+            pointer-events: none;
+            z-index: 0;
+        }
+        #home .character-float { position: relative; z-index: 1; }
+        /* ホームのカラム幅は変更せず、画像の横に吹き出しを配置 */
+        #home .character-stage {
+            display: flex; align-items: center; justify-content: center;
+            gap: 2px; width: 100%; min-width: 0;
+        }
+        #home .character-float {
+            flex: 1 1 62%; min-width: 0; display: flex;
+            align-items: center; justify-content: center;
+            animation: character-bob 3.2s ease-in-out infinite;
+            will-change: transform;
+        }
+        #home .character-stage #homeAvatar {
+            display: block; width: 100%; height: auto;
+            max-width: 390px; max-height: 400px; margin: 0;
+            object-fit: contain; background: transparent;
+        }
+        #home .character-stage .character-speech {
+            flex: 0 1 38%; min-width: 0; max-width: 240px;
+            width: auto; margin: 0; padding: 12px 14px;
+            text-align: left; font-size: clamp(12px, 1vw, 15px);
+        }
+        #home .character-stage .character-speech::after {
+            left: auto; right: -10px; top: 50%; bottom: auto;
+            transform: translateY(-50%) rotate(-45deg);
+        }
+        @keyframes character-bob {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-14px); }
+        }
+        @media (max-width: 520px) {
+            #home .character-stage { gap: 2px; }
+            #home .character-stage .character-speech { padding: 10px; font-size: 12px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #home .character-float { animation: none; }
+        }
+        /* ボタンの操作感：マウス操作時のみホバー効果を適用 */
+        .top button, .btn, .eval button {
+            transition: background-color .18s ease, color .18s ease,
+                        box-shadow .18s ease, transform .18s ease;
+        }
+        @media (hover: hover) and (pointer: fine) {
+            #menuToggle:not(:disabled):hover,
+            #mainNav button:not(:disabled):hover {
+                transform: translateY(-2px);
+                box-shadow: 0 5px 14px rgba(7, 85, 122, .16);
+            }
+            .primary:not(:disabled):hover,
+            .nav button.active:not(:disabled):hover {
+                background: #08719e;
+            }
+            .ghost:not(:disabled):hover,
+            .eval button:not(:disabled):hover {
+                background: #e8f8fb;
+            }
+            .app-layout > .nav button[data-page="home"]:not(.active):hover {
+                background: #bce9f3;
+            }
+        }
+        .top button:focus-visible, .btn:focus-visible, .eval button:focus-visible {
+            outline: 3px solid #39b6d1;
+            outline-offset: 3px;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .top button, .btn, .eval button { transition: none; }
+        }
+
+        #learnButton:disabled { opacity: .45; cursor: not-allowed; }
+        /* 振り返り・確認テストの操作ボタンを右揃えにする */
+        #train .train-actions, #quiz .quiz-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; flex-wrap: wrap; }
+        #train .train-actions #learnmsg { margin-right: auto; }
+
+        .quiz-result-mark { display:inline-block; margin-right:8px; font-size:23px; font-weight:800; vertical-align:middle; }
+        .quiz-result-mark.correct { color:#138458; }
+        .quiz-result-mark.incorrect { color:#b83232; }
+        .quiz-result-mark.ungraded { color:#527083; }
+        .quiz-result-card .quiz-result-count { font-size:26px; font-weight:800; color:var(--navy); }
+        /* 学習完了時の中央ポップアップ */
+        .field textarea::placeholder,
+        .field input::placeholder { color: #899ba6; opacity: 1; }
+        .learn-success { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(13, 45, 61, .24); padding: 20px; }
+        .learn-success-card { width: min(340px, 100%); text-align: center; background: #fff; border-radius: 24px; padding: 30px 24px; box-shadow: 0 20px 65px #17324133; animation: successPop .55s cubic-bezier(.2,1.5,.4,1) both; }
+        .learn-success-check { display: grid; place-items: center; width: 74px; height: 74px; margin: 0 auto 12px; border-radius: 50%; background: #e2f8ef; color: #138458; font-size: 48px; font-weight: 800; line-height: 1; }
+        .learn-success-card strong { display: block; font-size: 32px; color: var(--navy); }
+        .learn-success-card p { margin: 8px 0 0; color: #617581; }
+        @keyframes successPop { from { opacity: 0; transform: translateY(22px) scale(.78); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .chat-event-icon { display: grid; place-items: center; margin: 0 auto 14px; min-height: 82px; font-size: 70px; line-height: 1.1; }
+        #chatEventText { font-size: clamp(22px, 5vw, 30px); }
+        @media (prefers-reduced-motion: reduce) { .learn-success-card { animation: none; } }
+        /* キャラクター設定：背景を透過し、左に入力項目・右に大きな画像 */
+        #settings .settings-layout {
+            display: grid;
+            grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.1fr);
+            gap: clamp(24px, 5vw, 80px);
+            align-items: start;
+            padding: 8px 0 24px;
+        }
+        #settings .settings-fields { min-width: 0; align-self: start; padding-top: 72px; }
+        #settings .settings-fields .field { margin: 0 0 24px; }
+        #settings .settings-fields .field label { font-size: 15px; margin-bottom: 9px; }
+        #settings .settings-fields input,
+        #settings .settings-fields select {
+            width: 100%; padding: 13px 14px; border: 1px solid #cfdfe3;
+            border-radius: 9px; background: #fff;
+        }
+        #settings .settings-avatar-area {
+            min-width: 0; min-height: 560px; display: flex; align-items: flex-start;
+            justify-content: center; background: transparent;
+        }
+        #settings #avatar {
+            display: block; width: min(100%, 480px); height: 560px;
+            max-height: 560px; object-fit: contain; margin: 0;
+            border-radius: 0; background: transparent;
+        }
+        #settings .settings-save { margin-top: 48px; }
+        #settings #profilemsg { margin: 14px 0; }
+        @media (max-width: 760px) {
+            #settings .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+            #settings .settings-fields { padding-top: 24px; }
+            #settings .settings-avatar-area { min-height: 180px; }
+            #settings #avatar { width: min(100%, 340px); height: 360px; max-height: 360px; }
+        }
+
+        /* 文字サイズ設定と情報の視覚的な階層 */
+        html { font-size: var(--app-font-size, 16px); }
+        body { font-size: 1rem; line-height: 1.7; }
+        .page > h2 { font-size: 1.75rem; font-weight: 850; letter-spacing: .015em; color: var(--navy); margin: 0 0 .35em; }
+        .page > h2 + p { color: #536d7c; font-size: .94rem; margin: 0 0 1.5rem; }
+        .card h3, #relearn h3 { font-size: 1.22rem; font-weight: 800; color: var(--navy); line-height: 1.4; }
+        .card h2 { font-size: 1.5rem; color: var(--navy); }
+        .field label, #settings .settings-fields .field label { font-size: .92rem; font-weight: 750; color: #24475b; }
+        .field input, .field textarea, .field select, .sendrow input, .row select { font-size: 1rem; line-height: 1.6; }
+        .top .brand { font-size: 1.04rem; line-height: 1.4; }
+        .top .brand small { font-size: .78rem; font-weight: 500; }
+        .top-ai-name, #badge { font-size: .9rem; color: var(--navy); font-weight: 600; }
+        .btn, .top button, .eval button, .app-layout > .nav button { font-size: .96rem; }
+        #home #level { font-size: 1.55rem; font-weight: 850; color: var(--navy); letter-spacing: .025em; }
+        #home #points { font-size: 1.08rem; font-weight: 750; color: var(--navy); }
+        #home #stats { font-size: .92rem; color: #4c6978; line-height: 1.65; }
+        #home .character-stage .character-speech { font-size: .94rem; }
+        #home .home-history p { font-size: .92rem; }
+        #home .home-history small { font-size: .8rem; }
+        .bubble, .history-entry-preview, #historybox .history-entry-detail, .quizq { font-size: 1rem; line-height: 1.7; }
+        .quizq > b, #historybox .history-entry > summary > b { font-size: 1.07rem; font-weight: 800; color: var(--navy); }
+        #historybox .history-entry-detail strong { font-size: .94rem; }
+        .font-size-control { display: inline-flex; align-items: center; gap: 5px; padding: 4px; border: 1px solid #80c9d7; border-radius: 11px; background: #effbfc; flex-shrink: 0; }
+        .font-size-control .font-size-label { font-size: .82rem; font-weight: 750; color: var(--navy); padding: 0 6px; white-space: nowrap; }
+        .top .font-size-control button { font-size: .88rem; min-width: 36px; padding: 6px 9px; border-radius: 7px; background: transparent; color: var(--navy); }
+        .top .font-size-control button[aria-pressed="true"] { background: var(--navy); color: white; }
+        .top .font-size-control button:focus-visible { outline: 3px solid #167ca3; outline-offset: 2px; }
+        @media (max-width: 680px) { .top .font-size-control { order: -1; } }
+
+        /* LINE風チャット：発言者アイコンと吹き出し */
+        .chat-message { display: flex; align-items: flex-end; gap: 10px; margin: 14px 0; min-width: 0; }
+        .chat-message.from-me { flex-direction: row-reverse; }
+        .chat-message .chat-icon { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; object-fit: contain; background: #fff; border: 2px solid #cce6ed; display: grid; place-items: center; color: var(--navy); font-weight: 800; overflow: hidden; }
+        /* AIチャット専用：全身画像の上部（顔付近）を円形に拡大表示 */
+        .chat-message.from-ai img.chat-icon {
+            object-fit: cover;
+            object-position: 50% 12%;
+            object-view-box: inset(0% 23% 46% 23%);
+        }
+        .chat-message.from-me .chat-icon { background: #d9f3fa; border-color: #cce6ed; }
+        .chat-message .bubble { position: relative; margin: 0; max-width: min(78%, 680px); overflow-wrap: anywhere; }
+        .chat-message.from-ai .bubble::before { content: ''; position: absolute; left: -7px; bottom: 12px; width: 12px; height: 12px; background: #fff; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg); }
+        .chat-message.from-me .bubble::after { content: ''; position: absolute; right: -6px; bottom: 12px; width: 12px; height: 12px; background: var(--navy); transform: rotate(45deg); }
+        /* 評価を最新のAI回答の直下、チャット欄内に配置 */
+        #chatbox #evalarea { margin: 4px 0 16px 50px; padding: 12px 14px; width: fit-content; max-width: calc(100% - 50px); background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+        #chatbox #evalarea > p:first-child { margin: 0 0 8px; color: var(--navy); }
+        #chatbox #evalarea .eval { margin-top: 0; }
+        #chatbox #evalarea:empty { display: none; }
+        @media (max-width: 520px) { .chat-message { gap: 7px; } .chat-message .chat-icon { flex-basis: 32px; width: 32px; height: 32px; } .chat-message .bubble { max-width: calc(100% - 40px); } #chatbox #evalarea { margin-left: 39px; max-width: calc(100% - 39px); padding: 10px; } }
+        /* AIの応答待ち：チャット内で動く3点インジケーター */
+        .chat-message.thinking .bubble { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+        .thinking-label { color: #527083; font-size: .9rem; font-weight: 650; }
+        .thinking-dots { display: inline-flex; align-items: center; gap: 5px; }
+        .thinking-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--navy); animation: thinking-pulse 1.15s ease-in-out infinite; }
+        .thinking-dots i:nth-child(2) { animation-delay: .16s; }
+        .thinking-dots i:nth-child(3) { animation-delay: .32s; }
+        @keyframes thinking-pulse { 0%, 65%, 100% { opacity: .3; transform: translateY(0); } 32% { opacity: 1; transform: translateY(-5px); } }
+        @media (prefers-reduced-motion: reduce) { .thinking-dots i { animation: none; opacity: .8; } }
+
+        /* 育成演出：現在の画像をそのまま使い、段階的に存在感を増す */
+        #home .character-float.growth-stage { --growth-scale: 0.92; isolation: isolate; }
+        #home .growth-stage::before { content: ''; position: absolute; inset: 9% 5%; z-index: -1; border-radius: 50%; background: radial-gradient(circle, rgba(97,204,230,.23), rgba(97,204,230,0) 70%); opacity: .5; transform: scale(.85); transition: opacity .7s, transform .7s, background .7s; pointer-events: none; }
+        #home .growth-stage[data-stage="2"] { --growth-scale: .99; }
+        #home .growth-stage[data-stage="3"] { --growth-scale: 1.06; }
+        #home .growth-stage[data-stage="2"]::before { opacity: .75; transform: scale(1); }
+        #home .growth-stage[data-stage="3"]::before { opacity: .95; transform: scale(1.12); background: radial-gradient(circle, rgba(93,195,234,.34), rgba(93,195,234,0) 72%); }
+        #home .growth-stage #homeAvatar { transform: scale(var(--growth-scale)); transition: transform .8s cubic-bezier(.2,.8,.2,1), filter .6s; }
+        #home .growth-stage[data-stage="3"] #homeAvatar { filter: drop-shadow(0 0 10px rgba(75,172,221,.23)); }
+        #home .growth-label { position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); z-index: 2; white-space: nowrap; border-radius: 999px; padding: 3px 12px; background: #e7f6fb; border: 1px solid #9bdde7; color: var(--navy); font-size: .76rem; font-weight: 800; }
+        #home .growth-sparkles { position: absolute; inset: 0; pointer-events: none; z-index: 3; opacity: 0; }
+        #home .growth-sparkles span { position: absolute; color: #f4bd42; font-size: 23px; text-shadow: 0 0 9px #fff; }
+        #home .growth-sparkles span:nth-child(1) { top: 14%; left: 13%; }
+        #home .growth-sparkles span:nth-child(2) { top: 27%; right: 7%; }
+        #home .growth-sparkles span:nth-child(3) { bottom: 16%; left: 21%; }
+        #home .growth-stage.growth-celebrate .growth-sparkles { animation: growth-stars 1.5s ease-out both; }
+        #home .growth-stage.growth-celebrate #homeAvatar { animation: growth-pop 1s ease-out; }
+        @keyframes growth-stars { 0% { opacity: 0; transform: scale(.7); } 35% { opacity: 1; transform: scale(1.13); } 100% { opacity: 0; transform: scale(1.3); } }
+        @keyframes growth-pop { 0%,100% { transform: scale(var(--growth-scale)); } 40% { transform: scale(calc(var(--growth-scale) * 1.1)); } }
+        @media (prefers-reduced-motion: reduce) { #home .growth-stage.growth-celebrate .growth-sparkles, #home .growth-stage.growth-celebrate #homeAvatar { animation: none; } #home .growth-stage #homeAvatar, #home .growth-stage::before { transition: none; } }
+
+        /* 獲得イベント終了後の成長演出：どの画面からでもキャラクターを見せる */
+        .growth-reveal { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 18px; background: rgba(8, 38, 59, .48); backdrop-filter: blur(5px); }
+        .growth-reveal-card { position: relative; width: min(440px, 100%); padding: 26px 24px 22px; border-radius: 26px; text-align: center; background: linear-gradient(160deg,#fff 5%,#eafaff 80%,#fff8e7); box-shadow: 0 22px 75px #082b4260; overflow: hidden; }
+        .growth-reveal-title { display: block; font-size: clamp(1.35rem,4vw,1.85rem); color: var(--navy); font-weight: 900; }
+        .growth-reveal-caption { margin: 3px 0 0; font-size: .94rem; color: #4a7184; }
+        .growth-reveal-scene { position: relative; height: clamp(190px, 36vh, 290px); display: grid; place-items: center; isolation: isolate; }
+        .growth-reveal-scene::before { content: ''; position: absolute; width: 68%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle,#ffe7a6 0%,#b8f0ff 44%,transparent 73%); animation: reveal-aura 2.3s ease-in-out both; z-index: -1; }
+        .growth-reveal-scene img { display: block; max-width: 83%; max-height: 92%; object-fit: contain; animation: reveal-grow 2.3s cubic-bezier(.2,.75,.2,1) both; filter: drop-shadow(0 12px 12px #267fa52d); }
+        .growth-reveal-stars { position: absolute; inset: 0; pointer-events: none; }
+        .growth-reveal-stars i { position: absolute; font-style: normal; font-size: 27px; color: #e9ae31; animation: reveal-star 2.2s ease-out both; }
+        .growth-reveal-stars i:nth-child(1) { top: 13%; left: 14%; } .growth-reveal-stars i:nth-child(2) { top: 26%; right: 11%; animation-delay: .12s; } .growth-reveal-stars i:nth-child(3) { bottom: 21%; left: 12%; animation-delay: .24s; } .growth-reveal-stars i:nth-child(4) { bottom: 17%; right: 16%; animation-delay: .36s; }
+        .growth-reveal-points { display: inline-block; padding: 7px 20px; border-radius: 999px; background: #e1f7ed; color: #08764c; font-size: 1.28rem; font-weight: 900; animation: reveal-points .6s .5s both; }
+        .growth-reveal-level { display: block; margin: 9px 0 15px; font-weight: 800; color: var(--navy); }
+        .growth-reveal-card button { width: 100%; max-width: 240px; }
+        @keyframes reveal-grow { 0% { opacity: .35; transform: translateY(26px) scale(.66) rotate(-8deg); } 35% { opacity: 1; transform: translateY(-18px) scale(1.14) rotate(5deg); } 58% { transform: translateY(2px) scale(.94) rotate(-3deg); } 78% { transform: translateY(-9px) scale(1.08) rotate(2deg); } 100% { transform: translateY(0) scale(1) rotate(0); } }
+        @keyframes reveal-aura { 0% { opacity: 0; transform: scale(.3); } 38% { opacity: 1; transform: scale(1.2); } 100% { opacity: .6; transform: scale(1); } }
+        @keyframes reveal-star { 0% { opacity: 0; transform: translateY(22px) scale(.3) rotate(-30deg); } 40% { opacity: 1; transform: translateY(-12px) scale(1.3) rotate(25deg); } 100% { opacity: .65; transform: translateY(-22px) scale(1) rotate(55deg); } }
+        @keyframes reveal-points { from { opacity: 0; transform: translateY(10px) scale(.8); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        @media (prefers-reduced-motion: reduce) { .growth-reveal-scene::before, .growth-reveal-scene img, .growth-reveal-stars i, .growth-reveal-points { animation: none; } }
+        /* イベント演出：白いカード枠をなくし、文字を横一列で表示 */
+        .learn-success-card,
+        .growth-reveal-card {
+            width: max-content;
+            max-width: calc(100vw - 32px);
+            padding: 24px 28px;
+            background: transparent;
+            border: none;
+            border-radius: 0;
+            box-shadow: none;
+            overflow: visible;
+        }
+        .learn-success-card strong,
+        .learn-success-card p,
+        .growth-reveal-title,
+        .growth-reveal-caption,
+        .growth-reveal-level {
+            white-space: nowrap;
+            overflow-wrap: normal;
+        }
+        .learn-success-card strong,
+        .growth-reveal-title { color: #fff; text-shadow: 0 2px 12px rgba(5,35,55,.7); }
+        .learn-success-card p,
+        .growth-reveal-caption,
+        .growth-reveal-level { color: #fff; text-shadow: 0 1px 8px rgba(5,35,55,.75); }
+        .growth-reveal-scene { width: min(400px, 85vw); margin-inline: auto; }
+        .growth-reveal-card button { display: block; margin-inline: auto; }
+        /* 採点結果のみ従来の白いカード表示に戻す */
+        #quizResultPopup .quiz-result-card {
+            width: min(420px, calc(100vw - 32px));
+            max-width: 100%;
+            padding: 30px 24px;
+            background: #fff;
+            border-radius: 24px;
+            box-shadow: 0 20px 65px #17324133;
+            text-align: center;
+        }
+        #quizResultPopup .quiz-result-card strong,
+        #quizResultPopup .quiz-result-card p {
+            color: var(--navy);
+            text-shadow: none;
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+        #quizResultPopup .quiz-result-card #quizResultNote { color: #617581; }
+        .growth-reveal-actions { display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .growth-reveal-card .growth-reveal-actions button {
+            display: inline-flex; justify-content: center; align-items: center;
+            width: auto; max-width: none; min-width: 150px; margin: 0;
+        }
+        /* 小画面では読み切れることを優先し、長い文章だけ折り返す */
+        @media (max-width: 520px) {
+            .learn-success-card, .growth-reveal-card { padding: 16px 8px; }
+            .learn-success-card strong, .growth-reveal-title { font-size: clamp(1.2rem, 5.6vw, 2rem); }
+            .learn-success-card p, .growth-reveal-caption, .growth-reveal-level { font-size: clamp(.85rem, 3.3vw, 1rem); }
+        }
+
+        /* ホーム：ラベルが折り返されない幅の縦型ナビゲーション */
+        .app-layout { grid-template-columns: 180px minmax(0, 1fr); gap: clamp(12px, 1.7vw, 24px); }
+        .app-layout > .nav button { padding: 12px 13px; font-size: .9rem; white-space: nowrap; }
+
+        /* ホーム以外：左からスライドする、ホームと同じ縦型ボタン列 */
+        .menu-toggle { display: none; position: fixed; top: 78px; left: 16px; z-index: 33;
+            width: 46px; height: 46px; padding: 0; border: 1px solid #80c9d7; border-radius: 12px;
+            background: #fff; color: var(--navy); font-size: 25px; line-height: 1; cursor: pointer;
+            box-shadow: 0 5px 18px #163a4b20; }
+        .menu-backdrop { display: none; position: fixed; inset: 0; z-index: 29;
+            border: 0; background: rgba(8,38,59,.38); cursor: pointer; }
+        .app-layout:not(.on-home) { display: block; }
+        .app-layout:not(.on-home) .main-content { padding-top: 48px; }
+        .app-layout:not(.on-home) .menu-toggle { display: grid; place-items: center; }
+        .app-layout:not(.on-home) > .nav {
+            display: flex; position: fixed; top: 0; bottom: 0; left: 0;
+            width: min(228px, 82vw); max-height: none; overflow-y: auto;
+            z-index: 32; margin: 0; padding: 146px 16px 24px;
+            border: 0; border-right: 1px solid var(--line); border-radius: 0;
+            background: #fff; box-shadow: 8px 0 28px #163a4b20;
+            flex-direction: column; align-items: stretch; grid-template-columns: none; gap: 10px;
+            transform: translateX(-105%); visibility: hidden;
+            transition: transform .28s ease, visibility .28s;
+            pointer-events: none;
+        }
+        .app-layout:not(.on-home).menu-open > .nav {
+            transform: translateX(0); visibility: visible; pointer-events: auto;
+        }
+        .app-layout:not(.on-home).menu-open > .menu-backdrop { display: block; }
+        .app-layout:not(.on-home) > .nav button {
+            width: 100%; text-align: left; padding: 12px 13px; font-size: .9rem;
+            white-space: nowrap;
+        }
+        @media (max-width: 960px) and (min-width: 681px) {
+            .app-layout.on-home { grid-template-columns: 172px minmax(0, 1fr); gap: 12px; }
+        }
+        @media (max-width: 680px) {
+            .app-layout.on-home { display: grid; grid-template-columns: 158px minmax(0, 1fr); gap: 10px; }
+            .app-layout.on-home > .nav { display: flex; position: static; flex-direction: column;
+                grid-template-columns: none; margin: 0; gap: 7px; }
+            .app-layout.on-home > .nav button { text-align: left; padding: 10px 8px; font-size: .82rem; }
+            .app-layout:not(.on-home) .main-content { padding-top: 52px; }
+        }
+        @media (max-width: 420px) {
+            .app-layout.on-home { grid-template-columns: 150px minmax(0, 1fr); gap: 8px; }
+            .app-layout.on-home > .nav button { font-size: .78rem; padding: 9px 7px; }
+        }
+        /* サブ画面：コンテンツ幅を抑え、メニューと一緒に横へ押し出す */
+        .app-layout:not(.on-home) {
+            --drawer-width: min(228px, 72vw);
+            overflow: clip;
+        }
+        .app-layout:not(.on-home) > .nav { width: var(--drawer-width); }
+        .app-layout:not(.on-home) .main-content {
+            width: 100%;
+            max-width: 1000px;
+            margin-left: auto;
+            margin-right: auto;
+            transition: transform .28s ease, width .28s ease;
+        }
+        .app-layout:not(.on-home).menu-open .main-content {
+            transform: translateX(var(--drawer-width));
+            width: calc(100% - var(--drawer-width));
+        }
+        /* メニューは画面に重ねず、本文を押し出すため暗幕は不要 */
+        .app-layout:not(.on-home).menu-open > .menu-backdrop { display: none; }
+        .app-layout:not(.on-home) .menu-toggle { transition: left .28s ease; }
+        .app-layout:not(.on-home).menu-open .menu-toggle {
+            left: calc(var(--drawer-width) + 16px);
+        }
+        @media (max-width: 680px) {
+            .app-layout:not(.on-home) { --drawer-width: min(210px, 65vw); }
+            .app-layout:not(.on-home) .main-content { max-width: 100%; }
+            .app-layout:not(.on-home).menu-open .menu-toggle { left: calc(var(--drawer-width) + 8px); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .app-layout:not(.on-home) > .nav,
+            .app-layout:not(.on-home) .main-content,
+            .app-layout:not(.on-home) .menu-toggle { transition: none; }
+        }
+
+        /* 押し出し式ナビ：ボタン列をレイアウトの列として扱う */
+        .app-layout:not(.on-home) {
+            --sidebar-width: 180px;
+            display: grid;
+            grid-template-columns: 0 minmax(0, 1fr);
+            gap: 0;
+            overflow: visible;
+            transition: grid-template-columns .28s ease, gap .28s ease;
+            position: relative;
+        }
+        .app-layout:not(.on-home).menu-open {
+            grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+            gap: clamp(12px, 1.7vw, 24px);
+        }
+        .app-layout:not(.on-home) > .nav {
+            position: sticky;
+            top: 88px;
+            left: auto;
+            bottom: auto;
+            width: 100%;
+            height: max-content;
+            max-height: calc(100dvh - 105px);
+            padding: 0;
+            margin: 0;
+            overflow-x: hidden;
+            overflow-y: auto;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
+            z-index: 1;
+            transform: none;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity .18s ease, visibility .18s;
+        }
+        .app-layout:not(.on-home).menu-open > .nav {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+            transition-delay: .1s, 0s;
+        }
+        .app-layout:not(.on-home) .main-content,
+        .app-layout:not(.on-home).menu-open .main-content {
+            width: 100%;
+            max-width: 1000px;
+            min-width: 0;
+            margin-inline: auto;
+            padding-top: 52px;
+            transform: none;
+            transition: none;
+        }
+        /* スクロールしてもハンバーガーボタンを画面内に固定 */
+        .app-layout:not(.on-home) .menu-toggle {
+            position: fixed;
+            top: 88px;
+            left: max(16px, calc((100vw - min(100vw - 48px, 1480px)) / 2));
+            z-index: 33;
+            transition: left .28s ease;
+        }
+        .app-layout:not(.on-home).menu-open > .menu-backdrop { display: none; }
+        /* 開いたときはホームと同じ縦一列。閉じるボタンは本文の左上に配置 */
+        .app-layout:not(.on-home).menu-open .menu-toggle {
+            left: calc(max(16px, (100vw - min(100vw - 48px, 1480px)) / 2) + var(--sidebar-width) + clamp(12px, 1.7vw, 24px));
+        }
+        @media (max-width: 960px) {
+            .app-layout:not(.on-home) { --sidebar-width: 172px; }
+        }
+        @media (max-width: 680px) {
+            .app-layout:not(.on-home) { --sidebar-width: min(158px, 44vw); }
+            .app-layout:not(.on-home).menu-open { gap: 10px; }
+            .app-layout:not(.on-home) .menu-toggle { left: 14px; }
+            .app-layout:not(.on-home).menu-open .menu-toggle { left: calc(14px + var(--sidebar-width) + 10px); }
+            .app-layout:not(.on-home) > .nav button { padding: 10px 7px; font-size: .8rem; }
+            .app-layout:not(.on-home) .main-content,
+            .app-layout:not(.on-home).menu-open .main-content { padding-top: 56px; }
+        }
+        @media (max-width: 420px) {
+            .app-layout:not(.on-home) { --sidebar-width: min(150px, 43vw); }
+            .app-layout:not(.on-home) > .nav button { font-size: .76rem; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .app-layout:not(.on-home), .app-layout:not(.on-home) > .nav { transition: none; }
+        }
+
+        /* 認証画面：背景を透過し、選択後は独立した入力画面に切り替える */
+        #auth.auth-landing {
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+            border: 0;
+            border-radius: 0;
+            box-shadow: none;
+        }
+        #auth.auth-landing .auth-brand,
+        #auth.auth-landing .auth-choices,
+        #auth.auth-landing .auth-form { width: 100%; }
+        #auth.auth-landing.auth-form-screen .auth-brand { display: none; }
+        #auth.auth-landing.auth-form-screen .auth-form { margin-top: 0; }
+        /* 認証画面は白いカードを使わず、画面全体を使って切り替える */
+        #auth.auth-landing {
+            min-height: 100dvh;
+            width: 100%;
+            max-width: none;
+            margin: 0;
+            padding: clamp(28px, 6vw, 72px) 20px;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        #auth .auth-brand, #auth .auth-choices, #auth .auth-form { width: min(440px, 100%); }
+        #auth.auth-form-screen .auth-brand { display: none; }
+        #auth.auth-form-screen .auth-form { margin-top: 0; }
+        #auth .auth-form .field input { background: rgba(255,255,255,.86); }
+        #auth .auth-choices { animation: auth-choices-in .7s .45s ease-out both; }
+        #auth.auth-form-screen .auth-form { animation: auth-form-in .4s ease-out both; }
+        /* 認証画面の操作エリアを以前のコンパクトな横幅に戻す */
+        #auth.auth-landing .auth-brand,
+        #auth.auth-landing .auth-choices,
+        #auth.auth-landing .auth-form {
+            width: min(360px, 100%);
+            max-width: 360px;
+        }
+        /* 起動画面：タイトルの後に選択ボタンが浮き上がる */
+        .auth.auth-landing { width: min(460px, calc(100% - 32px)); max-width: none; margin: clamp(42px, 12vh, 130px) auto; padding: clamp(24px, 5vw, 42px); }
+        .auth-brand { animation: auth-title-in .65s ease-out both; }
+        .auth-brand h1 { font-size: clamp(1.55rem, 4.5vw, 2rem); }
+        .auth-choices { display: grid; gap: 14px; margin-top: 36px; animation: auth-choices-in .7s .45s ease-out both; }
+        .auth-choices .btn, .auth-submit, .auth-back { width: 100%; min-height: 48px; }
+        .auth-form { margin-top: 28px; animation: auth-form-in .35s ease-out both; }
+        .auth-form h2 { margin: 0; text-align: center; color: var(--navy); }
+        .auth-form > p { text-align: center; }
+        .auth-form .auth-back { margin-top: 10px; }
+        #authmsg { min-height: 1.5em; color: #b83232; overflow-wrap: anywhere; }
+        @keyframes auth-title-in { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes auth-choices-in { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes auth-form-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+        @media (prefers-reduced-motion: reduce) { .auth-brand, .auth-choices, .auth-form { animation: none; } }
+
+        /* ログイン・新規登録共通：パスワード表示切り替え */
+        #auth .password-input-wrap { position: relative; width: 100%; }
+        #auth .password-input-wrap #pw { width: 100%; padding-right: 52px; }
+        #auth .password-visibility-toggle {
+            position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+            display: grid; place-items: center; width: 42px; height: 42px;
+            padding: 0; border: 0; border-radius: 8px; background: transparent;
+            color: #527083; cursor: pointer;
+        }
+        #auth .password-visibility-toggle:hover { background: #e8f8fb; color: var(--navy); }
+        #auth .password-visibility-toggle:focus-visible { outline: 3px solid #39b6d1; outline-offset: -2px; }
+
+        /* 新規登録後の5ステップ・チュートリアル */
+        .tutorial-overlay { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 20px; background: linear-gradient(135deg,#e8fbfa,#eaf1ff); }
+        .tutorial-panel { width: min(760px,100%); min-height: min(570px,90dvh); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: clamp(22px,5vw,48px); text-align: center; }
+        .tutorial-kicker { color: var(--navy); font-weight: 800; letter-spacing: .12em; }
+        .tutorial-progress { display: flex; gap: 9px; justify-content: center; margin: 6px 0 12px; }
+        .tutorial-progress span { width: 30px; height: 6px; border-radius: 9px; background: #c8dfe7; transition: background .25s, transform .25s; }
+        .tutorial-progress span.active { background: var(--navy); transform: scaleX(1.15); }
+        .tutorial-scene { width: min(420px,100%); min-height: 172px; display: grid; place-items: center; margin: 6px auto; }
+        .tutorial-illustration { display: flex; justify-content: center; align-items: center; gap: 13px; flex-wrap: wrap; }
+        .tutorial-tile { min-width: 92px; padding: 19px 14px; border: 2px solid #b4e5ef; border-radius: 18px; background: #fff; box-shadow: 0 12px 26px #07557a15; font-size: 1.8rem; font-weight: 850; color: var(--navy); animation: tutorial-float 2.7s ease-in-out infinite; }
+        .tutorial-tile:nth-child(2) { animation-delay: .3s; }
+        .tutorial-tile:nth-child(3) { animation-delay: .6s; }
+        .tutorial-tile small { display: block; margin-top: 6px; font-size: .76rem; font-weight: 700; }
+        .tutorial-arrow { color: #1386b0; font-size: 1.6rem; font-weight: 900; }
+        .tutorial-panel h2 { margin: 0; color: var(--navy); font-size: clamp(1.4rem,4vw,2rem); }
+        .tutorial-panel p { max-width: 540px; margin: 0; line-height: 1.9; white-space: pre-line; }
+        .tutorial-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+        .tutorial-actions .btn { min-width: 130px; }
+        #tutorialBack[hidden] { display: none !important; }
+        .tutorial-slide-enter { animation: tutorial-enter .45s ease both; }
+        @keyframes tutorial-enter { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes tutorial-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+        @media (max-width: 520px) { .tutorial-panel { padding: 18px 8px; } .tutorial-tile { min-width: 72px; padding: 13px 10px; font-size: 1.4rem; } .tutorial-arrow { font-size: 1.1rem; } }
+        @media (prefers-reduced-motion: reduce) { .tutorial-slide-enter,.tutorial-tile { animation: none; } }
+
+        /* 新規登録後のキャラクター選択 */
+        .character-setup { position: fixed; inset: 0; z-index: 205; display: grid; place-items: center; overflow-y: auto; padding: 28px 16px; background: linear-gradient(135deg,#e8fbfa,#eaf1ff); }
+        .character-setup-inner { width: min(880px,100%); text-align: center; margin: auto; animation: tutorial-enter .45s ease both; }
+        .character-setup h2 { color: var(--navy); font-size: clamp(1.5rem,4vw,2rem); margin: 0 0 8px; }
+        .character-setup p { margin: 0 0 24px; color: #536d7c; }
+        .character-options { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; margin-bottom: 24px; }
+        .character-option { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 16px 10px; border: 2px solid #c7e4ea; border-radius: 18px; background: rgba(255,255,255,.8); color: var(--navy); cursor: pointer; font-weight: 800; transition: transform .2s,border-color .2s,box-shadow .2s; }
+        .character-option:hover { border-color: var(--navy); }
+        .character-option[aria-pressed="true"] { border-color: var(--navy); box-shadow: 0 0 0 3px #7bcddd55; background: #fff; }
+        .character-option img { width: 100%; height: clamp(110px,18vw,200px); object-fit: contain; }
+        .character-option:focus-visible { outline: 3px solid #168fc5; outline-offset: 3px; }
+        #characterConfirm { min-width: 180px; }
+        #characterError { min-height: 1.5em; color: #b83232; }
+        @media(max-width:600px) { .character-options { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+        @media(prefers-reduced-motion:reduce) { .character-setup-inner { animation: none; } .character-option { transition: none; } }
+        .tutorial-help-link { display: block; text-align: center; padding: 10px 4px; color: var(--navy); text-decoration: underline; text-underline-offset: 3px; font-size: .88rem; }
+        .tutorial-help-link:hover { color: #1386b0; }
+        .app-layout:not(.on-home) .tutorial-help-link { display: none; }
+    
+        #lessonPrintRoot { position: fixed; left: -10000px; top: 0; width: 703px; background: white; }
+        #lessonPrintRoot .card { background: white; border: 1px solid var(--line); border-radius: 16px; box-shadow: none; padding: 20px; }
+        #lessonPrintRoot .pdf-value { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 44px; padding: 12px; border: 1px solid #cfdfe3; border-radius: 8px; background: white; line-height: 1.6; }
+        #lessonPrintRoot .pdf-value.multiline { min-height: 110px; }
+        #lessonPrintRoot .pdf-check { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex: none; border: 1px solid #527083; border-radius: 3px; font-weight: bold; }
+
+        /* 成長イベント：画像の描画領域と操作領域を分離する */
+        #growthReveal { overflow-y: auto; overscroll-behavior: contain; }
+        #growthReveal .growth-reveal-card { min-width: 0; margin: auto; }
+        #growthReveal .growth-reveal-scene { width: min(480px, 85vw); }
+        #growthRevealPoints, #growthRevealLevel { position: relative; z-index: 2; }
+        #growthReveal .growth-reveal-scene {
+            height: clamp(180px, 45dvh, 390px);
+            grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+            overflow: visible; pointer-events: none;
+            margin-bottom: 16px;
+        }
+        #growthRevealAvatar {
+            width: 96%; height: 96%; min-width: 0; min-height: 0;
+            max-width: 96%; max-height: 96%; object-fit: contain;
+            pointer-events: none;
+        }
+        #growthReveal .growth-reveal-actions {
+            position: relative; z-index: 5; margin-top: 40px;
+        }
+        #growthReveal .growth-reveal-actions button {
+            min-height: 48px; touch-action: manipulation;
+        }
+        @media (max-height: 520px) {
+            #growthReveal .growth-reveal-scene { height: 180px; }
+        }
+
+        /* ヘッダー左端をメインコンテンツ・ナビの左端に揃える */
+        #app > .top { padding-left: max(24px, calc((100% - 1480px) / 2)); }
+        @media (min-width: 1500px) {
+            #app > .top { padding-left: max(48px, calc((100% - 1600px) / 2)); }
+        }
+        @media (max-width: 680px) {
+            #app > .top { padding-left: 14px; }
+        }
+        #menuToggle svg { width: 26px; height: 26px; pointer-events: none; }
+        #menuToggle[aria-expanded="true"] .menu-icon-closed,
+        #menuToggle[aria-expanded="false"] .menu-icon-open { display: none; }
+
+        /* ヘッダー内のメニューボタン：全画面で同じ位置に固定 */
+        .top .header-menu-toggle {
+            display: grid; place-items: center; flex: 0 0 46px;
+            width: 46px; height: 46px; padding: 0;
+            background: var(--navy); color: #fff; font-size: 25px; line-height: 1;
+        }
+        .app-layout:not(.on-home) .main-content,
+        .app-layout:not(.on-home).menu-open .main-content { padding-top: 0; }
+        .app-layout.on-home.home-menu-closed { grid-template-columns: minmax(0, 1fr); gap: 0; }
+        .app-layout.on-home.home-menu-closed > .nav { display: none; }
+
+
+        #home .character-stage .character-speech { position: relative; left: clamp(30px, 5vw, 64px); z-index: 2; }
+        #train .required-error { color: #c62828; font-size: .85rem; margin: 4px 0 0; }
+        #train .required-error[hidden] { display: none; }
+
+        /* 回答評価専用のアニメーション */
+        #chatEventPopup[data-effect] .learn-success-card { position: relative; isolation: isolate; }
+        #chatEventPopup[data-effect="correct"] { background: radial-gradient(circle, #64748bc9, #14283de6); }
+        #chatEventPopup[data-effect="incorrect"] { background: radial-gradient(circle, #64748bc9, #14283de6); }
+        #chatEventPopup[data-effect] .chat-event-icon { font-size: clamp(90px, 16vw, 145px); min-height: 150px; filter: drop-shadow(0 8px 12px #17324144); }
+        #chatEventPopup[data-effect="correct"] .chat-event-icon { animation: rating-happy 1.25s ease-in-out both; }
+        #chatEventPopup[data-effect="incorrect"] .chat-event-icon { animation: rating-wiggle 1.25s ease-in-out both; }
+        #chatEventPopup[data-effect="relearn"] { background: radial-gradient(circle, #64748bc9, #14283de6); }
+        #chatEventPopup[data-effect="relearn"] .chat-event-icon { color: #e0f5ff; width: 1.2em; height: 1.2em; margin-inline: auto; animation: relearn-spin 1.2s cubic-bezier(.3,.1,.25,1) both; }
+        #chatEventPopup[data-effect="relearn"] .rating-particles span { color: #c7edff; text-shadow: 0 0 12px #c7edff; }
+        @keyframes relearn-spin { 0% { transform: rotate(0deg) scale(.65); opacity: .5; } 70% { opacity: 1; } 100% { transform: rotate(360deg) scale(1); opacity: 1; } }
+
+        #chatEventPopup[data-effect] #chatEventText { font-size: clamp(26px, 5.8vw, 56px); font-weight: 900; color: #fff; text-shadow: 0 3px 12px #10243c, 0 0 20px #ffffff55; animation: rating-text .65s .15s both; }
+        .rating-particles { position: absolute; inset: 0; pointer-events: none; z-index: -1; }
+        .rating-particles span { position: absolute; left: 50%; top: 42%; font-size: clamp(18px, 4vw, 32px); opacity: 0; animation: rating-burst 1.65s var(--delay) ease-out both; }
+        #chatEventPopup[data-effect="correct"] .rating-particles span { color: #ffe58a; text-shadow: 0 0 12px #fff3bd; }
+        #chatEventPopup[data-effect="incorrect"] .rating-particles span { color: #b8c4da; top: 10%; animation-name: rating-gloom; }
+        @keyframes rating-gloom { 0% { opacity: 0; transform: translate(calc(-50% + var(--x)), -45px) scale(.8); } 25%, 65% { opacity: .95; } 100% { opacity: 0; transform: translate(calc(-50% + var(--x)), var(--y)) scale(1.1); } }
+        @keyframes rating-happy { 0% { transform: scale(.25) rotate(-25deg); } 35% { transform: translateY(-24px) scale(1.22) rotate(12deg); } 60% { transform: scale(.94) rotate(-10deg); } 80% { transform: translateY(-12px) scale(1.08) rotate(6deg); } 100% { transform: none; } }
+        @keyframes rating-wiggle { 0% { transform: scale(.3); } 30% { transform: scale(1.18) rotate(-15deg); } 48% { transform: rotate(13deg); } 65% { transform: rotate(-9deg); } 82% { transform: translateY(-10px) rotate(5deg); } 100% { transform: none; } }
+        @keyframes rating-text { from { opacity: 0; transform: translateY(18px) scale(.8); } to { opacity: 1; transform: none; } }
+        @keyframes rating-burst { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.2); } 20% { opacity: 1; } 65% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--spin)) scale(1.1); } }
+        @media (prefers-reduced-motion: reduce) { #chatEventPopup[data-effect] .chat-event-icon, #chatEventPopup[data-effect] #chatEventText, .rating-particles span { animation: none; } .rating-particles { display: none; } }
+        /* 起動画面のアプリロゴ（ボタン・入力フォームの幅は維持） */
+        #auth.auth-landing .auth-brand { width: min(1100px, 100%); max-width: 1100px; }
+        #auth .auth-logo-heading { margin: 0; }
+        #auth .auth-subtitle { font-size: clamp(1.15rem, 2.4vw, 1.85rem); font-weight: 850; color: #07557a; line-height: 1.5; margin: 8px 0 0; }
+        #auth.auth-landing:not(.auth-form-screen) { padding-block: clamp(16px, 3vh, 36px); }
+        #auth .auth-choices { margin-top: 24px; }
+        #auth .auth-logo-image { display: block; width: 100%; height: auto; max-height: 60dvh; object-fit: contain; margin: 0 auto; }
+    
+        /* チュートリアル専用：横長の説明とSVGアニメーション */
+        #tutorial { overflow-y: auto; }
+        #tutorial .tutorial-panel { width: min(1600px, 100%); padding: 24px 12px; }
+        #tutorialSlide { width: 100%; min-width: 0; }
+        #tutorialDescription { max-width: none; width: 100%; margin: 12px auto 0; font-size: clamp(12px, 1.25vw, 18px); white-space: pre-line; overflow-wrap: normal; }
+        #tutorial .tutorial-scene { width: min(580px, 100%); min-height: 0; }
+        .tutorial-flow-svg { display: block; width: 100%; height: auto; overflow: visible; }
+        .tutorial-flow-svg .flow-person, .tutorial-flow-svg .flow-robot { fill: #0094ad; }
+        /* 人とAIを少し縮小し、自然な浮遊・うなずきの動きを追加 */
+        .tutorial-flow-svg .flow-person, .tutorial-flow-svg .flow-robot {
+            transform-box: fill-box;
+            transform-origin: center;
+            transform: scale(.92);
+        }
+        .tutorial-flow-svg .flow-person { animation: tutorial-person-breathe 3s ease-in-out infinite; }
+        .tutorial-flow-svg .flow-robot { animation: tutorial-robot-bob 3s ease-in-out infinite; }
+        @keyframes tutorial-person-breathe {
+            0%, 100% { transform: translateY(0) scale(.92); }
+            50% { transform: translateY(-4px) scale(.94) rotate(1.5deg); }
+        }
+        @keyframes tutorial-robot-bob {
+            0%, 100% { transform: translateY(0) scale(.92) rotate(0); }
+            50% { transform: translateY(-7px) scale(.92) rotate(-2deg); }
+        }
+        .tutorial-flow-svg .flow-signal { fill: #75bdce; }
+        .tutorial-flow-svg .flow-wave { fill: none; stroke: #0094ad; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 420; animation: tutorial-wave 2.6s linear infinite; }
+        .tutorial-flow-svg .flow-right { animation: tutorial-right 1.8s ease-in-out infinite; }
+        .tutorial-flow-svg .flow-left { animation: tutorial-left 1.8s ease-in-out infinite; }
+        .tutorial-flow-svg .flow-cycle { transform-origin: 250px 120px; animation: tutorial-cycle 2.8s ease-in-out infinite; }
+        @keyframes tutorial-wave { 0% { stroke-dashoffset: 420; opacity: .5; } 65%,100% { stroke-dashoffset: 0; opacity: 1; } }
+        @keyframes tutorial-right { 0%,100% { transform: translateX(-8px); opacity: .55; } 50% { transform: translateX(8px); opacity: 1; } }
+        @keyframes tutorial-left { 0%,100% { transform: translateX(8px); opacity: .55; } 50% { transform: translateX(-8px); opacity: 1; } }
+        @keyframes tutorial-cycle { 0%,15% { transform: rotate(0); } 85%,100% { transform: rotate(360deg); } }
+        @media (prefers-reduced-motion: reduce) { .tutorial-flow-svg * { animation: none !important; stroke-dashoffset: 0; } }
+
+
+        /* 学習完了・設定保存の背景を回答評価イベントと統一 */
+        #learnSuccess, #profileSuccess {
+            background: radial-gradient(circle, #64748bc9, #14283de6);
+        }
+        #learnSuccess .learn-success-check {
+            width: auto; height: auto; min-height: 150px;
+            background: transparent; color: #4ade80;
+            font-size: clamp(100px, 17vw, 150px);
+            text-shadow: 0 3px 12px #10243c, 0 0 20px #ffffff55;
+        }
+        #learnSuccess .learn-success-card strong,
+        #profileSuccess .learn-success-card strong {
+            font-size: clamp(32px, 5.8vw, 56px); font-weight: 900;
+            text-shadow: 0 3px 12px #10243c, 0 0 20px #ffffff55;
+        }
+        #profileSuccess .learn-success-card strong {
+            font-size: clamp(28px, 4.8vw, 46px);
+        }
+        #learnSuccess .learn-success-card p {
+            font-size: clamp(16px, 3vw, 24px); font-weight: 700;
+            white-space: normal;
+        }
+    #historybox .history-entry[hidden] { display:none !important; }
+    </style>
+</head>
+<body>
+    <section id="auth" class="auth auth-landing" aria-label="ログイン・新規登録">
+        <div class="auth-brand">
+            <h1 class="auth-logo-heading"><img class="auth-logo-image" src="./logo.png" alt="AI育成シミュレーター AIぼう！" width="1672" height="941"></h1>
+            <p class="auth-subtitle">AIに学習させて自分だけの"相棒"に育てよう</p>
+        </div>
+        <div id="authChoices" class="auth-choices">
+            <button type="button" class="btn primary" onclick="showAuthForm('login')">ログイン</button>
+            <button type="button" class="btn ghost" onclick="showAuthForm('register')">新規登録</button>
+        </div>
+        <form id="authForm" class="auth-form hidden" onsubmit="submitAuth(event)">
+            <h2 id="authFormTitle">ログイン</h2>
+            <p id="authFormDescription">生徒IDとパスワードを入力してください。</p>
+            <div class="field">
+                <label for="sid">生徒ID</label>
+                <input id="sid" name="student_id" autocomplete="username" required>
+            </div>
+            <div class="field">
+                <label for="pw">パスワード</label>
+                <div class="password-input-wrap">
+                    <input id="pw" name="password" type="password" autocomplete="current-password" required>
+                    <button type="button" id="passwordVisibilityToggle" class="password-visibility-toggle" onclick="togglePasswordVisibility()" aria-label="パスワードを表示" aria-pressed="false" title="パスワードを表示">
+                        <svg id="passwordEyeIcon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10c2.5 4 5.5 6 9 6s6.5-2 9-6"/><path d="M5 13l-2 3M9 15l-1 4M15 15l1 4M19 13l2 3"/></svg>
+                    </button>
+                </div>
+            </div>
+            <button id="authSubmit" type="submit" class="btn primary auth-submit">ログイン</button>
+            <button type="button" class="btn ghost auth-back" onclick="showAuthChoices()">戻る</button>
+            <p id="authmsg" role="status" aria-live="polite"></p>
+        </form>
+    </section>
+
+
+    <section id="tutorial" class="tutorial-overlay hidden" aria-label="アプリの使い方" aria-modal="true" role="dialog">
+        <div class="tutorial-panel">
+            <div class="tutorial-kicker">はじめてのAI育成ガイド</div>
+            <div id="tutorialProgress" class="tutorial-progress" aria-label="進行状況"></div>
+            <div id="tutorialSlide" class="tutorial-slide-enter" aria-live="polite">
+                <div id="tutorialScene" class="tutorial-scene"></div>
+                <h2 id="tutorialTitle"></h2>
+                <p id="tutorialDescription"></p>
+            </div>
+            <div class="tutorial-actions">
+                <button type="button" id="tutorialBack" class="btn ghost hidden" hidden onclick="changeTutorial(-1)">戻る</button>
+                <button type="button" id="tutorialNext" class="btn primary" onclick="changeTutorial(1)">次へ</button>
+            </div>
+        </div>
+    </section>
+
+
+    <section id="characterSetup" class="character-setup hidden" aria-label="キャラクター選択" role="dialog" aria-modal="true">
+        <div class="character-setup-inner">
+            <div class="tutorial-kicker">はじめてのAI育成ガイド・最後のステップ</div>
+            <h2>一緒に育てるキャラクターを選ぼう！</h2>
+            <p>好きなキャラクターを選択してください。すべてレベル1の姿です。</p>
+            <div id="characterOptions" class="character-options" role="group" aria-label="キャラクター一覧"></div>
+            <p id="characterError" role="status" aria-live="polite"></p>
+            <button type="button" id="characterConfirm" class="btn primary" onclick="confirmCharacter()" disabled>このキャラクターに決める</button>
+        </div>
+    </section>
+
+    <div id="app" class="hidden">
+        <header class="top">
+            <div class="brand">
+                <button type="button" id="menuToggle" class="header-menu-toggle" aria-label="メニューを閉じる" aria-controls="mainNav" aria-expanded="true" onclick="toggleMenu()"><svg class="menu-icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><svg class="menu-icon-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m4-11 3 3-3 3"/></svg></button>
+                <span>
+                    AI育成シミュレーター<br>
+                    <small>情報Ⅰ デジタル教材</small>
+                </span>
+            </div>
+            <div>
+
+                <span class="top-ai-name">あなたのAIキャラクター：<span id="headerAiName"></span></span>
+                <span id="badge"></span>
+                <div class="font-size-control" role="group" aria-label="文字の大きさ">
+                    <span class="font-size-label">文字サイズ</span>
+                    <button type="button" data-font-size="small" aria-pressed="false">小</button>
+                    <button type="button" data-font-size="medium" aria-pressed="true">中</button>
+                    <button type="button" data-font-size="large" aria-pressed="false">大</button>
+                </div>
+                <button class="ghost" onclick="logout()">ログアウト</button>
+            </div>
+        </header>
+
+        <main class="wrap app-layout on-home" id="appLayout">
+            <button type="button" class="menu-backdrop" aria-label="メニューを閉じる" onclick="closeMenu()"></button>
+            <nav class="nav" id="mainNav" aria-label="メインメニュー">
+                <button class="btn active" data-page="home">ホーム</button>
+                <button class="btn ghost" data-page="train">AI学習入力</button>
+                <button class="btn ghost" data-page="chat">AIチャット</button>
+                <button class="btn ghost" data-page="quiz">確認テスト</button>
+                <button class="btn ghost" data-page="history">学習記録</button>
+                <button class="btn ghost" data-page="settings">キャラクター設定</button>
+                <a href="#tutorial" class="tutorial-help-link" onclick="event.preventDefault(); openTutorialFromHome();">アプリの使い方</a>
+            </nav>
+
+            <div class="main-content">
+            <section id="home" class="page">
+                <div class="grid3">
+                    <div class="home-left-column">
+                    <div class="card">
+                        <div class="status-heading"><h3>AIステータス</h3><p id="stats"></p></div>
+                        <b id="level">LEVEL 1</b>
+                        <div class="meter">
+                            <i id="bar" style="width:0%"></i>
+                        </div>
+                        <p id="points"></p>
+                    </div>
+                    <div class="card">
+                        <div class="character-heading"><h3>あなたのAIキャラクター</h3></div>
+                        <div class="character-stage">
+                            <div class="character-speech" role="status"><span id="speechIntroduction">こんにちは！ AI だよ。</span><br><span id="speechMessage">今日も一緒に学ぼう！</span></div>
+                            <div id="growthStage" class="character-float growth-stage" data-stage="1"><img id="homeAvatar" class="avatar-preview" src="" alt="現在のAIキャラクター"><div class="growth-sparkles" aria-hidden="true"><span>✦</span><span>✧</span><span>✦</span></div><span id="growthLabel" class="growth-label">成長ステージ 1</span></div>
+                        </div>
+                    </div>
+                    </div>
+                    <div class="card">
+                        <h3>最近の学習記録</h3>
+                        <div id="homeHistory" class="home-history" aria-live="polite">読み込み中...</div>
+                        <button class="btn ghost" style="width:100%;margin-top:12px" onclick="go('history')">すべての学習記録を見る</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="settings" class="page hidden">
+                <h2>キャラクター設定</h2>
+                <p>自分のAIキャラクターをカスタムしよう。</p>
+                <div class="settings-layout">
+                    <div class="settings-fields">
+                        <div class="field">
+                            <label for="ainame">名前</label>
+                            <input id="ainame">
+                        </div>
+                        <div class="field">
+                            <label for="personality">性格</label>
+                            <select id="personality">
+                                <option>ハキハキしている情熱ムードメーカー</option>
+                                <option>丁寧に話す冷静沈着リアリスト</option>
+                                <option>語尾が伸びてしまうゆるい自由人</option>
+                                <option>物腰は柔らかいが芯のある努力家</option>
+                            </select>
+                        </div>
+                        <button class="btn primary settings-save" onclick="saveProfile()">設定を保存</button>
+                        <p id="profilemsg" role="status" aria-live="polite"></p>
+                    </div>
+                    <div class="settings-avatar-area">
+                        <img id="avatar" class="avatar-preview" src="" alt="選択中のAIキャラクター">
+                    </div>
+                </div>
+            </section>
+
+            <div id="profileSuccess" class="learn-success hidden" role="status" aria-live="polite" aria-atomic="true">
+                <div class="learn-success-card">
+                    <!-- <span class="learn-success-check" aria-hidden="true">○</span> -->
+                    <strong>設定を保存しました</strong>
+                </div>
+            </div>
+
+            <section id="train" class="page hidden">
+                <h2>AI学習入力</h2>
+                <p>授業で学習したことを整理して入力し、自分のAIキャラクターを育成しよう。</p>
+                <div class="card">
+                    <div class="field">
+                        <label>授業実施日</label>
+                        <input type="date" id="date">
+                    </div>
+                    <div class="field">
+                        <label>Q1. 単元または節</label>
+                        <input type="text" id="unit" aria-required="true" aria-describedby="unitError" oninput="clearLessonFieldError(this)" placeholder="例）情報通信ネットワークとデータの活用">
+                        <p id="unitError" class="required-error" role="alert" hidden>必須項目を入力してください。</p>
+                    </div>
+                    <div class="field">
+                        <label>Q2. 本授業の学習内容</label>
+                        <textarea id="content" aria-required="true" aria-describedby="contentError" oninput="clearLessonFieldError(this)" placeholder="例）情報通信ネットワークの仕組みと、インターネットでデータが届く流れを学んだ。"></textarea>
+                        <p id="contentError" class="required-error" role="alert" hidden>必須項目を入力してください。</p>
+                    </div>
+                    <div class="field">
+                        <label>Q3. 重要キーワード</label>
+                        <textarea id="keywords" aria-required="true" aria-describedby="keywordsError" oninput="clearLessonFieldError(this)" placeholder="例）IPアドレス、DNS、パケット、ルーター"></textarea>
+                        <p id="keywordsError" class="required-error" role="alert" hidden>必須項目を入力してください。</p>
+                    </div>
+                    <div class="field">
+                        <label>Q4. 重要事項</label>
+                        <textarea id="important" aria-required="true" aria-describedby="importantError" oninput="clearLessonFieldError(this)" placeholder="例）データはパケットに分割され、複数の機器を経由して宛先に届く。DNSはドメイン名をIPアドレスに対応付ける。"></textarea>
+                        <p id="importantError" class="required-error" role="alert" hidden>必須項目を入力してください。</p>
+                    </div>
+                    <div class="field">
+                        <label>Q5. 情報源</label>
+                        <textarea id="sources" aria-required="true" aria-describedby="sourcesError" oninput="clearLessonFieldError(this)" placeholder="例）実教出版『最新情報Ⅰ』のネットワークに関する単元、授業プリント、https://www.example.com"></textarea>
+                        <p id="sourcesError" class="required-error" role="alert" hidden>必須項目を入力してください。</p>
+                    </div>
+                    <div class="field" style="display:grid;gap:14px">
+                        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:inherit">
+                            <input type="checkbox" id="correct" onchange="updateLearnButton()" style="width:18px;height:18px;flex:none">
+                            <span>Q6. 入力した学習内容に誤った情報がないか確認しましたか？</span>
+                        </label>
+                        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:inherit">
+                            <input type="checkbox" id="checked" onchange="updateLearnButton()" style="width:18px;height:18px;flex:none">
+                            <span>Q7. 入力した学習内容の情報源を確認しましたか？</span>
+                        </label>
+                    </div>
+                    <div class="train-actions">
+                        <span id="learnmsg"></span>
+                        <button type="button" class="btn ghost" onclick="downloadLessonPdf()">PDFダウンロード</button>
+                        <button id="learnButton" class="btn primary" onclick="learn()" disabled>AIに学習させる</button>
+                    </div>
+                </div>
+            </section>
+
+            <div id="learnSuccess" class="learn-success hidden" role="status" aria-live="polite" aria-atomic="true"><div class="learn-success-card"><span class="learn-success-check" aria-hidden="true">○</span><strong>学習完了！</strong><p>AIが学習内容を記憶しました</p></div></div>
+
+            <div id="quizResultPopup" class="learn-success hidden" role="status" aria-live="polite" aria-atomic="true">
+                <div class="learn-success-card quiz-result-card">
+                    <strong>採点結果</strong>
+                    <p id="quizResultCount" class="quiz-result-count"></p>
+                    <p id="quizResultPoints" style="font-size:24px;font-weight:800"></p>
+                    <p id="quizResultNote"></p>
+                    <button type="button" class="btn primary" style="margin-top:18px" onclick="closeQuizResult()">結果を確認する</button>
+                </div>
+            </div>
+            <div id="chatEventPopup" class="learn-success hidden" role="status" aria-live="polite" aria-atomic="true" onclick="hideChatEvent()">
+                <div class="learn-success-card" onclick="event.stopPropagation()">
+                    <span id="chatEventIcon" class="chat-event-icon" aria-hidden="true"></span>
+                    <strong id="chatEventText"></strong>
+                </div>
+            </div>
+
+            <div id="growthReveal" class="growth-reveal hidden" role="dialog" aria-modal="true" aria-labelledby="growthRevealTitle">
+                <div class="growth-reveal-card">
+                    <strong id="growthRevealTitle" class="growth-reveal-title">AIが成長した！</strong>
+                    <p id="growthRevealCaption" class="growth-reveal-caption">学習の成果が力になった！</p>
+                    <div class="growth-reveal-scene"><img id="growthRevealAvatar" alt="成長したAIキャラクター"><div class="growth-reveal-stars" aria-hidden="true"><i>✦</i><i>✧</i><i>✦</i><i>✧</i></div></div>
+                    <span id="growthRevealPoints" class="growth-reveal-points">+0 pt</span>
+                    <span id="growthRevealLevel" class="growth-reveal-level">LEVEL 1</span>
+                    <div class="growth-reveal-actions">
+                        <button id="growthRevealClose" type="button" class="btn primary" onclick="closeGrowthReveal()">成長を確認する</button>
+                        <button type="button" class="btn ghost" onclick="closeGrowthReveal(true)">戻る</button>
+                    </div>
+                </div>
+            </div>
+            <section id="chat" class="page hidden">
+                <h2>AIチャット</h2>
+                <p>育成したAIキャラクターと会話して、より学習の理解を深めよう。</p>
+                <div class="card">
+                    <div id="chatbox" class="chatbox"><div id="evalarea"></div></div>
+                    <div class="sendrow">
+                        <input id="question" placeholder="AIに質問してみよう">
+                        <button type="button" class="btn primary" onclick="sendChat()">送信</button>
+                    </div>
+                    <div id="relearn" class="hidden">
+                        <h3>AIに教える</h3>
+                        <div class="field">
+                            <label>正しい情報</label>
+                            <textarea id="correction"></textarea>
+                        </div>
+                        <div class="field">
+                            <label>情報源</label>
+                            <input id="corrsource">
+                        </div>
+                        <div class="relearn-actions">
+                            <button type="button" class="btn ghost" onclick="toggleRelearn(false)">閉じる</button>
+                            <button type="button" id="relearnSubmit" class="btn primary" onclick="relearn()">再学習させる</button>
+                        </div>
+                        <p id="relearnmsg" class="relearn-error" role="status" aria-live="polite"></p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="quiz" class="page hidden">
+                <h2>確認テスト</h2>
+                <p>学習した内容が定着しているか確認しよう。</p>
+                <div class="card">
+                    <div class="field">
+                        <label>学習内容を選択</label>
+                        <select id="lessonSelect"></select>
+                    </div>
+                    <div class="field">
+                        <label>出題形式</label>
+                        <select id="quizMode">
+                            <option value="mixed">記述＋選択</option>
+                            <option value="text">記述問題のみ</option>
+                            <option value="choice">選択問題のみ</option>
+                        </select>
+                    </div>
+                    <div class="quiz-actions"><button class="btn primary" onclick="makeQuiz()">問題を作成</button></div>
+                    <div id="quizarea"></div>
+                </div>
+            </section>
+
+            <section id="history" class="page hidden">
+                <h2>AI学習記録</h2>
+                <p>学習内容・AIとの会話・確認テストなどの記録</p>
+                <div id="historyFilters" role="group" aria-label="記録の種類" style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0">
+                    <button class="btn primary" aria-pressed="true" onclick="filterHistory('all')" data-kind="all">すべて</button>
+                    <button class="btn ghost" aria-pressed="false" onclick="filterHistory('学習')" data-kind="学習">学習</button>
+                    <button class="btn ghost" aria-pressed="false" onclick="filterHistory('再学習')" data-kind="再学習">再学習</button>
+                    <button class="btn ghost" aria-pressed="false" onclick="filterHistory('チャット')" data-kind="チャット">チャット</button>
+                    <button class="btn ghost" aria-pressed="false" onclick="filterHistory('確認テスト')" data-kind="確認テスト">確認テスト</button>
+                </div>
+                <div id="historybox" class="history"></div><p id="historyEmpty" class="hidden" role="status">この種類の記録はまだありません。</p>
+            </section>
+            </div>
+        </main>
+    </div>
+
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<script>
+
+// 文字サイズはログイン前から反映し、次回アクセス時も維持する。
+const FONT_SIZES = { small: '14px', medium: '16px', large: '19px' };
+function setFontSize(size) {
+    if (!Object.prototype.hasOwnProperty.call(FONT_SIZES, size)) size = 'medium';
+    document.documentElement.style.setProperty('--app-font-size', FONT_SIZES[size]);
+    document.querySelectorAll('[data-font-size]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.fontSize === size));
+    });
+    try { localStorage.setItem('ai-trainer-font-size', size); } catch (_) {}
+}
+(function initFontSize() {
+    let saved = 'medium';
+    try { saved = localStorage.getItem('ai-trainer-font-size') || 'medium'; } catch (_) {}
+    setFontSize(saved);
+    document.querySelectorAll('[data-font-size]').forEach(button => {
+        button.addEventListener('click', () => setFontSize(button.dataset.fontSize));
+    });
+})();
+
+let AVATAR_FILES = [];
+let savedCharacter = '';
+
+async function loadAvatars() {
+    const files = await api('/api/avatars');
+    AVATAR_FILES = files;
+
+}
+
+const $ = (id) => document.getElementById(id);
+
+let lastChat = null;
+let chatSessionId = null;
+let currentPage = null;
+function newChatSession() {
+    chatSessionId = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    lastChat = null;
+    const area = $('evalarea');
+    area.replaceChildren();
+    $('chatbox').replaceChildren(area);
+    $('question').value = '';
+    $('correction').value = '';
+    $('corrsource').value = '';
+    $('relearnmsg').textContent = '';
+    toggleRelearn(false);
+}
+let currentQuiz = [];
+let quizSubmissionId = null;
+let currentLesson = null;
+
+// キャラクターの種類と成長ステージから画像パスを組み立てる。
+function growthStageForLevel(level) {
+    return level >= 7 ? 3 : level >= 4 ? 2 : 1;
+}
+let currentGrowthLevel = 1;
+function avatarImagePath(name, stage = growthStageForLevel(currentGrowthLevel)) {
+    return AVATAR_FILES.includes(name)
+        ? `/avatars/${encodeURIComponent(name)}/level${stage}.png` : '';
+}
+// 表示中の過去のAIメッセージも、現在選択している画像に統一する。
+function syncChatAvatars(name) {
+    const src = avatarImagePath(name);
+    document.querySelectorAll('#chatbox .chat-message.from-ai').forEach(row => {
+        let icon = row.querySelector('.chat-icon');
+        if (!icon || icon.tagName !== 'IMG') {
+            const image = document.createElement('img');
+            image.className = 'chat-icon';
+            image.alt = 'AIキャラクター';
+            if (icon) icon.replaceWith(image);
+            else row.prepend(image);
+            icon = image;
+        }
+        if (src) icon.setAttribute('src', src);
+        else icon.removeAttribute('src');
+    });
+}
+
+function selectAvatar(name) {
+    if (!AVATAR_FILES.includes(name)) name = AVATAR_FILES[0] || '';
+
+    if (name) $('avatar').src = avatarImagePath(name);
+    else $('avatar').removeAttribute('src');
+    syncChatAvatars(name);
+    if (name) $('homeAvatar').src = avatarImagePath(name);
+    else $('homeAvatar').removeAttribute('src');
+}
+
+async function api(path, opt = {}) {
+    const r = await fetch(path, {
+        headers: { 'Content-Type': 'application/json' },
+        ...opt
+    });
+    const j = await r.json();
+    if (!r.ok) throw Error(j.error || 'エラー');
+    return j;
+}
+
+function post(path, data) {
+    return api(path, { method: 'POST', body: JSON.stringify(data) });
+}
+
+
+const TUTORIAL_SLIDES = [
+    { title: 'ようこそ！自分だけのAIを育てよう', description: 'この教材は、あなたとAIが一緒に学習し合い成長していくものです。\nあなたが学習すればするほど、ポイントを獲得しAIのレベルが上がっていきます。\nたくさん学習して自分だけのAIを育てましょう！ ', tiles: [['授業','情報Ⅰ'],['→','arrow'],['AI','育成']] },
+    { title: '① AI学習入力', description: 'まず、学校の各授業後などにその授業の学習内容を入力し、あなたがAIに学習させます。\n AIは初期状態ではなんの知識もないため、あなたが入力した学習内容を基にAIは学習し成長していきます。', tiles: [['✎','振り返り'],['→','arrow'],['AI','学習']] },
+    { title: '② AIチャット', description: '成長させたAIに学習した内容について質問し、回答を確かめましょう。\nAIと会話することで学習した内容に対する理解度をあなたとAIの双方で高めていきましょう。', tiles: [['？','質問'],['→','arrow'],['✓','回答評価']] },
+    { title: '③ 再学習', description: 'AIの回答が必ずしも正しいとは限りません。その正誤をあなたが判断し間違いがある場合は正しい内容を教えましょう。\n学習と改善を繰り返すことで、AIはさらに成長し賢くなっていきます。', tiles: [['！','誤り発見'],['→','arrow'],['↻','再学習']] },
+    { title: '④ 確認テスト', description: '学習した内容の理解度を確認するためのテストです。賢くなったAIが今度はあなたに問題を出します。\n AIへの学習の質が高いほど、テストの質も上がります。さっそく、始めましょう！', tiles: [['✎','確認テスト'],['→','arrow'],['★','育成記録']] }
+];
+let tutorialIndex = 0;
+let tutorialReplayMode = false;
+function tutorialFlow(index) {
+    const right = '<path d="M205 108 H255 V91 L290 120 L255 149 V132 H205 Z"/>';
+    const left = '<path d="M295 108 H245 V91 L210 120 L245 149 V132 H295 Z"/>';
+    const cycle = '<path d="M281 104 A35 35 0 1 0 284 135" fill="none" stroke="#75bdce" stroke-width="14"/><path d="M278 80 L298 108 L265 116 Z"/>';
+    const double = '<path d="M216 113 A35 35 0 0 1 280 98 M284 127 A35 35 0 0 1 220 142" fill="none" stroke="#75bdce" stroke-width="13"/><path d="M267 102 L295 91 L286 120 Z M233 138 L205 149 L214 120 Z"/>';
+    const signals = [
+        '<path class="flow-wave" d="M187 120 H205 L212 106 L220 138 L230 79 L239 150 L250 98 L258 126 L268 58 L276 172 L284 103 L292 120 H313"/>',
+        `<g class="flow-signal flow-right">${right}</g>`,
+        `<g class="flow-signal flow-cycle">${double}</g>`,
+        `<g class="flow-signal flow-cycle">${cycle}</g>`,
+        `<g class="flow-signal flow-left">${left}</g>`
+    ];
+    return `<svg class="tutorial-flow-svg" viewBox="0 0 500 225" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <g class="flow-person"><circle cx="105" cy="65" r="53"/><path d="M25 202 V180 A80 68 0 0 1 185 180 V202 Z"/></g>
+        ${signals[index]}
+        <g class="flow-robot"><path d="M390 75 Q390 51 412 44" fill="none" stroke="currentColor" style="color:#0094ad" stroke-width="12"/><circle cx="420" cy="34" r="16" fill="none" stroke="#0094ad" stroke-width="9"/><rect x="320" y="75" width="165" height="112" rx="25" fill="none" stroke="#0094ad" stroke-width="14"/><path d="M344 139 A21 21 0 0 1 386 139 H374 A9 9 0 0 0 356 139 Z M419 139 A21 21 0 0 1 461 139 H449 A9 9 0 0 0 431 139 Z"/></g>
+    </svg>`;
+}
+function renderTutorial() {
+    const slide = TUTORIAL_SLIDES[tutorialIndex];
+    $('tutorialProgress').innerHTML = TUTORIAL_SLIDES.map((_, i) => `<span class="${i === tutorialIndex ? 'active' : ''}"></span>`).join('');
+    $('tutorialScene').innerHTML = tutorialFlow(tutorialIndex);
+    $('tutorialTitle').textContent = slide.title;
+    $('tutorialDescription').textContent = tutorialReplayMode ? slide.description.replace('準備ができたらログインしましょう！', '') : slide.description;
+    $('tutorialBack').classList.toggle('hidden', tutorialIndex === 0);
+    $('tutorialBack').hidden = tutorialIndex === 0;
+    $('tutorialBack').disabled = tutorialIndex === 0;
+    $('tutorialNext').textContent = tutorialIndex === TUTORIAL_SLIDES.length - 1 ? (tutorialReplayMode ? 'ホームへ' : 'ログインへ') : '次へ';
+    const panel = $('tutorialSlide');
+    panel.classList.remove('tutorial-slide-enter');
+    void panel.offsetWidth;
+    panel.classList.add('tutorial-slide-enter');
+}
+function startTutorial() {
+    tutorialReplayMode = false;
+    tutorialIndex = 0;
+    $('auth').classList.add('hidden');
+    $('tutorial').classList.remove('hidden');
+    renderTutorial();
+}
+function openTutorialFromHome() {
+    tutorialReplayMode = true;
+    tutorialIndex = 0;
+    renderTutorial();
+    $('tutorial').classList.remove('hidden');
+}
+function changeTutorial(direction) {
+    if (direction > 0 && tutorialIndex === TUTORIAL_SLIDES.length - 1) {
+        $('tutorial').classList.add('hidden');
+        if (tutorialReplayMode) {
+            tutorialReplayMode = false;
+            return;
+        }
+        showCharacterSetup();
+        return;
+    }
+    tutorialIndex = Math.max(0, Math.min(TUTORIAL_SLIDES.length - 1, tutorialIndex + direction));
+    renderTutorial();
+}
+
+// 登録後に選んだキャラクターは、初回ログイン時に既存のプロフィールAPIへ保存する。
+let pendingCharacter = '';
+let pendingCharacterStudentId = '';
+let registrationCredentials = null;
+async function showCharacterSetup() {
+    $('characterSetup').classList.remove('hidden');
+    $('characterError').textContent = '';
+    $('characterConfirm').disabled = true;
+    const list = $('characterOptions');
+    list.replaceChildren();
+    try {
+        if (!AVATAR_FILES.length) await loadAvatars();
+        if (!AVATAR_FILES.length) throw Error('キャラクター画像が見つかりません。avatarsフォルダーを確認してください。');
+        AVATAR_FILES.forEach((name, i) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'character-option';
+            button.setAttribute('aria-pressed', 'false');
+            const img = document.createElement('img');
+            img.src = avatarImagePath(name, 1);
+            img.alt = `キャラクター${name.match(/\d+$/)?.[0] || i + 1} レベル1`;
+            img.onerror = () => { img.alt += '（画像を読み込めません）'; };
+            const label = document.createElement('span');
+            label.textContent = `キャラクター${name.match(/\d+$/)?.[0] || i + 1}`;
+            button.append(img, label);
+            button.addEventListener('click', () => {
+                pendingCharacter = name;
+                list.querySelectorAll('.character-option').forEach(el => el.setAttribute('aria-pressed', String(el === button)));
+                $('characterConfirm').disabled = false;
+            });
+            list.appendChild(button);
+        });
+    } catch (e) {
+        $('characterError').textContent = 'キャラクターを読み込めませんでした: ' + e.message;
+    }
+}
+async function confirmCharacter() {
+    if (!AVATAR_FILES.includes(pendingCharacter)) return;
+    const button = $('characterConfirm');
+    button.disabled = true;
+    $('characterError').textContent = '';
+    try {
+        if (!registrationCredentials) throw Error('登録情報を確認できません。ログイン画面からログインしてください。');
+        // 登録直後の認証情報でログインし、選択したキャラクターを保存する。
+        await post('/api/login', registrationCredentials);
+        registrationCredentials = null;
+        $('pw').value = '';
+        $('characterSetup').classList.add('hidden');
+        $('app').classList.remove('hidden');
+        await loadAvatars();
+        await refresh();
+        await post('/api/profile', {
+            ai_name: $('ainame').value,
+            avatar: pendingCharacter,
+            personality: $('personality').value
+        });
+        pendingCharacter = '';
+        pendingCharacterStudentId = '';
+        await refresh();
+        go('home');
+    } catch (e) {
+        $('characterError').textContent = 'ホーム画面へ移動できませんでした: ' + e.message;
+        button.disabled = false;
+    }
+}
+
+function setPasswordVisibility(visible) {
+    const input = $('pw');
+    const toggle = $('passwordVisibilityToggle');
+    input.type = visible ? 'text' : 'password';
+    toggle.setAttribute('aria-pressed', String(visible));
+    toggle.setAttribute('aria-label', visible ? 'パスワードを隠す' : 'パスワードを表示');
+    toggle.title = visible ? 'パスワードを隠す' : 'パスワードを表示';
+    $('passwordEyeIcon').innerHTML = visible
+        ? '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'
+        : '<path d="M3 10c2.5 4 5.5 6 9 6s6.5-2 9-6"/><path d="M5 13l-2 3M9 15l-1 4M15 15l1 4M19 13l2 3"/>';
+}
+function togglePasswordVisibility() {
+    setPasswordVisibility($('pw').type === 'password');
+}
+
+let authMode = 'login';
+function showAuthForm(mode) {
+    authMode = mode === 'register' ? 'register' : 'login';
+    const isRegister = authMode === 'register';
+    $('authChoices').classList.add('hidden');
+    $('auth').classList.add('auth-form-screen');
+    $('authForm').classList.remove('hidden');
+    $('authFormTitle').textContent = isRegister ? '新規登録' : 'ログイン';
+    $('authFormDescription').textContent = isRegister
+        ? '新しい生徒IDとパスワードを設定してください。'
+        : '生徒IDとパスワードを入力してください。';
+    $('authSubmit').textContent = isRegister ? '登録する' : 'ログイン';
+    $('pw').setAttribute('autocomplete', isRegister ? 'new-password' : 'current-password');
+    setPasswordVisibility(false);
+    $('authmsg').textContent = '';
+    $('authmsg').style.color = '#b83232';
+    $('sid').focus();
+}
+function showAuthChoices() {
+    $('authForm').classList.add('hidden');
+    $('auth').classList.remove('auth-form-screen');
+    $('authChoices').classList.remove('hidden');
+    $('authmsg').textContent = '';
+    $('pw').value = '';
+    setPasswordVisibility(false);
+}
+function submitAuth(event) {
+    event.preventDefault();
+    if (authMode === 'register') register();
+    else login();
+}
+
+async function register() {
+    try {
+        const credentials = { student_id: $('sid').value, password: $('pw').value };
+        await post('/api/register', credentials);
+        registrationCredentials = credentials;
+        pendingCharacterStudentId = credentials.student_id;
+        pendingCharacter = '';
+        startTutorial();
+    } catch (e) {
+        $('authmsg').textContent = e.message;
+    }
+}
+
+async function login() {
+    try {
+        await post('/api/login', {
+            student_id: $('sid').value,
+            password: $('pw').value
+        });
+        $('auth').classList.add('hidden');
+        $('app').classList.remove('hidden');
+        await loadAvatars();
+        await refresh();
+        if (pendingCharacter && pendingCharacterStudentId === $('sid').value && AVATAR_FILES.includes(pendingCharacter)) {
+            try {
+                await post('/api/profile', {
+                    ai_name: $('ainame').value,
+                    avatar: pendingCharacter,
+                    personality: $('personality').value
+                });
+                pendingCharacter = '';
+                pendingCharacterStudentId = '';
+                await refresh();
+            } catch (error) {
+                console.error('キャラクターの保存に失敗しました:', error);
+                $('profilemsg').textContent = 'キャラクターの保存に失敗しました。再ログインしてください。';
+            }
+        }
+    } catch (e) {
+        $('authmsg').textContent = e.message;
+    }
+}
+
+async function logout() {
+    await post('/api/logout', {});
+    location.reload();
+}
+
+const CHARACTER_MESSAGES = [
+    '今日も一緒に少しずつ成長していこう！',
+    '新しい発見があると、わくわくするよ！',
+    '学んだことを振り返ると、理解がもっと深まるよ。',
+    '気になることがあったら、いつでも質問してね！',
+    '今日の学習で印象に残ったことを教えてほしいな。',
+    '小さな積み重ねが、大きな力になるよ！',
+    '一緒に考える時間が、大好きだよ。',
+    '間違いから学ぶことも、とても大切なんだ。'
+];
+let previousCharacterMessage = -1;
+function updateCharacterMessage() {
+    const message = $('speechMessage');
+    if (!message) return;
+    let index = Math.floor(Math.random() * CHARACTER_MESSAGES.length);
+    if (CHARACTER_MESSAGES.length > 1 && index === previousCharacterMessage) {
+        index = (index + 1 + Math.floor(Math.random() * (CHARACTER_MESSAGES.length - 1))) % CHARACTER_MESSAGES.length;
+    }
+    previousCharacterMessage = index;
+    message.textContent = CHARACTER_MESSAGES[index];
+}
+
+let previousGrowth = null;
+let growthAnimationTimer = null;
+let growthPending = null;
+let growthCheckTimer = null;
+function startGrowthCelebration() {
+    const el = $('growthStage');
+    el.classList.remove('growth-celebrate');
+    void el.offsetWidth;
+    el.classList.add('growth-celebrate');
+    clearTimeout(growthAnimationTimer);
+    growthAnimationTimer = setTimeout(() => el.classList.remove('growth-celebrate'), 1600);
+}
+function renderGrowth(points, level) {
+    const stage = growthStageForLevel(level);
+    currentGrowthLevel = level;
+    $('growthStage').dataset.stage = String(stage);
+    $('growthLabel').textContent = `成長ステージ ${stage} / 3`;
+    if (previousGrowth && points > previousGrowth.points) {
+        const gain = points - previousGrowth.points;
+        growthPending = { gain: (growthPending?.gain || 0) + gain, level,
+            levelUp: (growthPending?.levelUp || false) || level > previousGrowth.level,
+            stageUp: (growthPending?.stageUp || false) || stage > growthStageForLevel(previousGrowth.level) };
+        scheduleGrowthReveal();
+    }
+    previousGrowth = { points, level };
+}
+function scheduleGrowthReveal() {
+    if (growthCheckTimer) return;
+    growthCheckTimer = setInterval(() => {
+        if (!growthPending || !$('growthReveal').classList.contains('hidden')) return;
+        // 学習完了・回答評価・テスト結果など既存イベントの後に再生する。
+        const otherPopups = ['learnSuccess','chatEventPopup','quizResultPopup','profileSuccess'];
+        if (otherPopups.some(id => !$(id).classList.contains('hidden'))) return;
+        clearInterval(growthCheckTimer);
+        growthCheckTimer = null;
+        const result = growthPending;
+        growthPending = null;
+        showGrowthReveal(result);
+    }, 200);
+}
+function showGrowthReveal(result) {
+    const popup = $('growthReveal');
+    $('growthRevealTitle').textContent = result.stageUp ? '進化！ 新しい成長段階へ！' : result.levelUp ? 'レベルアップ！' : 'AIが成長した！';
+    $('growthRevealCaption').textContent = result.stageUp ? 'キャラクターの成長ステージが上がった！' : '学習の成果がキャラクターの力になった！';
+    $('growthRevealPoints').textContent = `+${result.gain} pt 獲得！`;
+    $('growthRevealLevel').textContent = `LEVEL ${result.level}　成長ステージ ${$('growthStage').dataset.stage} / 3`;
+    const src = $('homeAvatar').getAttribute('src');
+    if (src) $('growthRevealAvatar').src = src;
+    else $('growthRevealAvatar').removeAttribute('src');
+    popup.classList.remove('hidden');
+    // 表示ごとに成長アニメーションを最初から再生する。
+    const card = popup.querySelector('.growth-reveal-scene');
+    card.style.animation = 'none';
+    void card.offsetWidth;
+    card.style.animation = '';
+    $('growthRevealClose').focus();
+}
+function closeGrowthReveal(returnToPrevious = false) {
+    $('growthReveal').classList.add('hidden');
+    // 「戻る」はページを切り替えず、操作中だった画面を維持する。
+    if (!returnToPrevious) {
+        go('home');
+        startGrowthCelebration();
+    }
+    if (growthPending) scheduleGrowthReveal();
+}
+
+async function refresh() {
+    const m = await api('/api/me');
+    const avatar = AVATAR_FILES.includes(m.profile.avatar) ? m.profile.avatar : (AVATAR_FILES[0] || '');
+    $('badge').textContent = `${m.points} pt　Lv.${m.level}`;
+    $('level').textContent = `LEVEL ${m.level}`;
+    renderGrowth(Number(m.points), Number(m.level));
+    $('bar').style.width = (m.points % 100) + '%';
+    $('points').textContent = `${m.points % 100} / 100 XP`;
+    $('stats').textContent =
+        `学習 ${m.stats.lessons} 回　 再学習 ${m.stats.relearn} 回　 テスト ${m.stats.quizzes} 回`;
+    $('ainame').value = m.profile.ai_name;
+    savedCharacter = m.profile.avatar;
+    selectAvatar(avatar);
+    $('personality').value = m.profile.personality;
+    $('headerAiName').textContent = m.profile.ai_name;
+    $('speechIntroduction').textContent = `こんにちは！ ${m.profile.ai_name || 'AI'} だよ。`;
+    if (previousCharacterMessage < 0) updateCharacterMessage();
+    await loadLessons();
+    await loadHomeHistory();
+}
+
+let profileSuccessTimer;
+function showProfileSuccess() {
+    const popup = $('profileSuccess');
+    clearTimeout(profileSuccessTimer);
+    popup.classList.remove('hidden');
+    const card = popup.querySelector('.learn-success-card');
+    card.style.animation = 'none';
+    void card.offsetWidth;
+    card.style.animation = '';
+    profileSuccessTimer = setTimeout(() => popup.classList.add('hidden'), 1800);
+}
+
+async function saveProfile() {
+    try {
+        await post('/api/profile', {
+            ai_name: $('ainame').value,
+            avatar: savedCharacter,
+            personality: $('personality').value
+        });
+        await refresh();
+        $('profilemsg').textContent = '';
+        showProfileSuccess();
+    } catch (e) {
+        $('profilemsg').textContent = '保存できませんでした: ' + e.message;
+    }
+}
+
+function syncMenuButton() {
+    const layout = $('appLayout');
+    const open = layout.classList.contains('on-home')
+        ? !layout.classList.contains('home-menu-closed')
+        : layout.classList.contains('menu-open');
+    $('menuToggle').setAttribute('aria-expanded', String(open));
+    $('menuToggle').setAttribute('aria-label', open ? 'メニューを閉じる' : 'メニューを開く');
+}
+function closeMenu() {
+    const layout = $('appLayout');
+    layout.classList.remove('menu-open');
+    if (layout.classList.contains('on-home')) layout.classList.add('home-menu-closed');
+    syncMenuButton();
+}
+function toggleMenu() {
+    const layout = $('appLayout');
+    if (layout.classList.contains('on-home')) layout.classList.toggle('home-menu-closed');
+    else layout.classList.toggle('menu-open');
+    syncMenuButton();
+}
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeMenu();
+});
+function go(id) {
+    if (id !== currentPage) {
+        if (id === 'chat') newChatSession();
+        else chatSessionId = null;
+        currentPage = id;
+    }
+    // 開いたメニューからホームへ移動するときは列の位置を維持する。
+    // サブ画面間の移動でも開いたメニューをそのまま残す。
+    $('appLayout').classList.toggle('on-home', id === 'home');
+    if (id === 'home') $('appLayout').classList.remove('home-menu-closed');
+    syncMenuButton();
+    document.querySelectorAll('.page').forEach((x) => x.classList.add('hidden'));
+    $(id).classList.remove('hidden');
+    document.querySelectorAll('.nav button').forEach((x) => {
+        x.classList.toggle('active', x.dataset.page === id);
+    });
+    if (id === 'history') loadHistory();
+    if (id === 'home') { updateCharacterMessage(); loadHomeHistory(); }
+    if (id === 'quiz') loadLessons();
+}
+
+document.querySelectorAll('.nav button[data-page]').forEach((b) => {
+
+    b.onclick = () => go(b.dataset.page);
+
+});
+
+function todayDate() {
+    return new Date().toISOString().slice(0, 10);
+}
+
+function resetTrainForm() {
+    for (const id of lessonRequiredFields) setLessonFieldError($(id), false);
+    $('date').value = todayDate();
+    $('unit').value = '';
+    $('content').value = '';
+    $('keywords').value = '';
+    $('important').value = '';
+    $('sources').value = '';
+    $('correct').checked = false;
+    $('checked').checked = false;
+    updateLearnButton();
+}
+
+let successTimer;
+function showLearnSuccess() {
+    const popup = $('learnSuccess');
+    clearTimeout(successTimer);
+    popup.classList.remove('hidden');
+    // アニメーションを繰り返し実行できるようにする
+    const card = popup.querySelector('.learn-success-card');
+    card.style.animation = 'none';
+    void card.offsetWidth;
+    card.style.animation = '';
+    successTimer = setTimeout(() => popup.classList.add('hidden'), 1800);
+}
+function onLessonLearned() {
+    $('learnmsg').textContent = '';
+    resetTrainForm();
+    showLearnSuccess();
+}
+
+function updateLearnButton() {
+    $('learnButton').disabled = !($('correct').checked && $('checked').checked);
+}
+
+
+let lessonPdfBusy = false;
+async function downloadLessonPdf(saved = null) {
+    if (lessonPdfBusy) return;
+    if (!window.html2canvas || !window.jspdf) { alert("PDF生成ライブラリを読み込めませんでした。インターネット接続を確認して再読み込みしてください。"); return; }
+    lessonPdfBusy = true;
+    try {
+    const card = document.querySelector('#train > .card').cloneNode(true);
+    card.querySelector('.train-actions').remove();
+    card.querySelectorAll('.required-error').forEach(el => el.remove());
+    const keys = {date:'class_date', unit:'unit', content:'content', keywords:'keywords', important:'important', sources:'sources', correct:'is_correct', checked:'is_checked'};
+    for (const control of card.querySelectorAll('input, textarea')) {
+        const original = $(control.id);
+        const value = saved ? saved[keys[control.id]] : original.value;
+        const replacement = document.createElement(control.type === 'checkbox' ? 'span' : 'div');
+        if (control.type === 'checkbox') {
+            const checked = saved ? [true, 1, '1', 'はい'].includes(value) : original.checked;
+            replacement.className = 'pdf-check';
+            replacement.textContent = checked ? '✓' : '';
+        } else {
+            replacement.className = 'pdf-value' + (control.tagName === 'TEXTAREA' ? ' multiline' : '');
+            replacement.textContent = value == null ? '' : String(value);
+        }
+        control.replaceWith(replacement);
+    }
+    const date = String(saved ? (saved.class_date || '') : $('date').value).replace(/[^0-9-]/g, '');
+    await saveCardPdf(card, 'AI学習記録' + (date ? '_' + date : '') + '.pdf');
+    } catch (error) {
+        console.error(error);
+        alert('PDFの生成に失敗しました。再度お試しください。');
+    } finally {
+        $('lessonPrintRoot').replaceChildren();
+        lessonPdfBusy = false;
+    }
+}
+
+async function saveCardPdf(card, filename) {
+    const root = $('lessonPrintRoot');
+    root.replaceChildren(card);
+    if (document.fonts) await document.fonts.ready;
+    const canvas = await html2canvas(card, {scale: 2, backgroundColor: '#ffffff', logging: false});
+    const pdf = new window.jspdf.jsPDF({orientation: 'portrait', unit: 'mm', format: 'a4'});
+    const width = 186, maxHeight = 273;
+    const pagePixels = Math.floor(maxHeight * canvas.width / width);
+    const ctx = canvas.getContext('2d');
+    let y = 0;
+    while (y < canvas.height) {
+        let end = Math.min(y + pagePixels, canvas.height);
+        // 改ページ付近の文字がない行を探し、文字の途中で切れるのを防ぐ。
+        if (end < canvas.height) {
+            const start = Math.max(y + 1, end - 100);
+            const x = Math.floor(canvas.width * .045), w = canvas.width - 2*x;
+            const pixels = ctx.getImageData(x, start, w, end-start).data;
+            for (let r = end-start-1; r >= 0; r--) {
+                let blank = true;
+                for (let c = 0; c < w; c++) {
+                    const i = (r*w+c)*4;
+                    if (pixels[i] < 185 || pixels[i+1] < 185 || pixels[i+2] < 185) { blank = false; break; }
+                }
+                if (blank) { end = start+r+1; break; }
+            }
+        }
+        const part = document.createElement('canvas');
+        part.width = canvas.width; part.height = end-y;
+        part.getContext('2d').drawImage(canvas, 0, y, canvas.width, part.height, 0, 0, part.width, part.height);
+        if (y) pdf.addPage();
+        pdf.addImage(part.toDataURL('image/png'), 'PNG', 12, 12, width, part.height * width / part.width);
+        y = end;
+    }
+    pdf.save(filename);
+}
+async function downloadQuizPdf(fields) {
+    if (lessonPdfBusy) return;
+    if (!window.html2canvas || !window.jspdf) { alert('PDF生成ライブラリを読み込めませんでした。'); return; }
+    lessonPdfBusy = true;
+    try {
+        const card = document.createElement('div');
+        card.className = 'card';
+        const title = document.createElement('h2');
+        title.textContent = '確認テスト';
+        card.appendChild(title);
+        for (const [label, value] of fields) {
+            const block = document.createElement('div');
+            block.className = 'quizq';
+            const heading = document.createElement('b');
+            heading.textContent = label;
+            const body = document.createElement('div');
+            body.style.whiteSpace = 'pre-wrap';
+            body.style.overflowWrap = 'anywhere';
+            body.textContent = value;
+            block.append(heading, body);
+            card.appendChild(block);
+        }
+        await saveCardPdf(card, '確認テスト.pdf');
+    } catch (error) { console.error(error); alert('PDFの生成に失敗しました。'); }
+    finally { $('lessonPrintRoot').replaceChildren(); lessonPdfBusy = false; }
+}
+function downloadCurrentQuizPdf() {
+    const fields = [['学習内容', $('lessonSelect').selectedOptions[0]?.textContent || '']];
+    currentQuiz.forEach((q,i) => {
+        const choice = q.type === 'choice';
+        const selected = document.querySelector(`input[name="qa${i}"]:checked`);
+        const response = choice ? (selected ? q.options[Number(selected.value)] : '未回答') : ($('qa'+i)?.value || '未回答');
+        const graded = !$('feedback'+i).classList.contains('hidden');
+        let value = q.q + (choice ? '\n'+q.options.map((o,j)=>`${j+1}. ${o}`).join('\n') : '') + '\nあなたの解答: '+response;
+        if (graded) value += '\n'+$('feedback'+i).innerText;
+        fields.push([`問題 ${i+1}`,value]);
+    });
+    downloadQuizPdf(fields);
+}
+
+const lessonRequiredFields = ['unit', 'content', 'keywords', 'important', 'sources'];
+function setLessonFieldError(field, invalid) {
+    $(field.id + 'Error').hidden = !invalid;
+    field.setAttribute('aria-invalid', String(invalid));
+}
+function clearLessonFieldError(field) {
+    if (field.value.trim()) setLessonFieldError(field, false);
+}
+async function learn() {
+    if (!$('correct').checked || !$('checked').checked) return;
+    let firstMissing = null;
+    for (const id of lessonRequiredFields) {
+        const field = $(id);
+        const missing = !field.value.trim();
+        setLessonFieldError(field, missing);
+        if (missing && !firstMissing) firstMissing = field;
+    }
+    if (firstMissing) {
+        $('learnmsg').textContent = '';
+        firstMissing.focus();
+        return;
+    }
+    try {
+        await post('/api/lesson', {
+            class_date: $('date').value,
+            unit: $('unit').value.trim(),
+            content: $('content').value,
+            keywords: $('keywords').value,
+            important: $('important').value,
+            sources: $('sources').value,
+            is_correct: $('correct').checked ? 'はい' : 'いいえ',
+            is_checked: $('checked').checked ? 'はい' : 'いいえ'
+        });
+        document.dispatchEvent(new Event('lesson-learned'));
+        await refresh();
+    } catch (e) {
+        $('learnmsg').textContent = e.message;
+    }
+}
+
+function cleanChatAnswer(text) {
+    return String(text ?? '').replace(/\*\*([^*\n]+)\*\*/g, '$1');
+}
+
+function bubble(text, cls) {
+    const row = document.createElement('div');
+    row.className = 'chat-message ' + (cls === 'me' ? 'from-me' : 'from-ai');
+    const icon = document.createElement(cls === 'ai' ? 'img' : 'span');
+    icon.className = 'chat-icon';
+    if (cls === 'ai') {
+        icon.alt = 'AIキャラクター';
+        const avatar = $('homeAvatar');
+        if (avatar && avatar.getAttribute('src')) icon.src = avatar.src;
+        else {
+            const fallback = document.createElement('span');
+            fallback.className = 'chat-icon';
+            fallback.textContent = 'AI';
+            row.appendChild(fallback);
+        }
+    } else {
+        // ユーザーアイコンは文字・絵文字なしの無地の円にする
+        icon.setAttribute('aria-label', 'あなた');
+    }
+    if (cls !== 'ai' || icon.src) row.appendChild(icon);
+    const d = document.createElement('div');
+    d.className = 'bubble ' + cls;
+    d.textContent = cls === 'ai' ? cleanChatAnswer(text) : text;
+    row.appendChild(d);
+    $('chatbox').appendChild(row);
+    $('chatbox').scrollTop = $('chatbox').scrollHeight;
+    return row;
+}
+
+function showThinkingIndicator() {
+    // 通常のAI吹き出しと同じアイコンを使い、待機中だけ点滅させる。
+    const row = bubble('', 'ai');
+    row.classList.add('thinking');
+    row.setAttribute('role', 'status');
+    row.setAttribute('aria-label', 'AIが回答を考えています');
+    const content = row.querySelector('.bubble');
+    const label = document.createElement('span');
+    label.className = 'thinking-label';
+    label.textContent = '回答を考えています';
+    const dots = document.createElement('span');
+    dots.className = 'thinking-dots';
+    dots.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 3; i++) dots.appendChild(document.createElement('i'));
+    content.append(label, dots);
+    return row;
+}
+
+let chatSending = false;
+
+function toggleRelearn(show) {
+    $('relearn').classList.toggle('hidden', !show);
+    if (show) $('correction').focus();
+}
+
+async function sendChat() {
+    const q = $('question').value.trim();
+    if (!q || chatSending) return;
+    chatSending = true;
+    const sendButton = document.querySelector('#chat .sendrow button');
+    if (sendButton) sendButton.disabled = true;
+    $('evalarea').replaceChildren();
+    toggleRelearn(false);
+    lastChat = null;
+    bubble(q, 'me');
+    $('question').value = '';
+    const thinkingRow = showThinkingIndicator();
+    const session = chatSessionId;
+    try {
+        const r = await post('/api/chat', { question: q, session_id: session });
+        if (session !== chatSessionId) return;
+        lastChat = r.chat_id;
+        thinkingRow.remove();
+        bubble(r.answer, 'ai');
+        const area = $('evalarea');
+        $('chatbox').appendChild(area);
+        area.replaceChildren();
+        const heading = document.createElement('p');
+        heading.innerHTML = '<b>回答を評価</b>';
+        const group = document.createElement('div');
+        group.className = 'eval';
+        for (const [rating, label] of [['正しい', '○ 正しい'], ['誤り', '× 誤り']]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn ghost';
+            button.textContent = label;
+            button.addEventListener('click', () => evaluate(rating, r.chat_id));
+            group.appendChild(button);
+        }
+        const message = document.createElement('p');
+        message.id = 'evalmsg';
+        message.setAttribute('role', 'status');
+        message.setAttribute('aria-live', 'polite');
+        area.append(heading, group, message);
+        $('chatbox').scrollTop = $('chatbox').scrollHeight;
+    } catch (e) {
+        thinkingRow.remove();
+        if (session === chatSessionId) bubble('回答を取得できませんでした: ' + e.message, 'ai');
+    } finally {
+        thinkingRow.remove();
+        chatSending = false;
+        if (sendButton) sendButton.disabled = false;
+    }
+}
+
+let chatEventTimer;
+function hideChatEvent() {
+    clearTimeout(chatEventTimer);
+    $('chatEventPopup').classList.add('hidden');
+}
+function showChatEvent(icon, text, effect) {
+    const popup = $('chatEventPopup');
+    clearTimeout(chatEventTimer);
+    popup.removeAttribute('data-effect');
+    popup.querySelector('.rating-particles')?.remove();
+    if (effect) {
+        popup.dataset.effect = effect;
+        const particles = document.createElement('div');
+        particles.className = 'rating-particles';
+        particles.setAttribute('aria-hidden', 'true');
+        const symbols = effect === 'incorrect' ? ['🌀'] : effect === 'relearn' ? ['✦','✧','✨'] : ['✦','✨','🌟','★','✧'];
+        for (let i = 0; i < 16; i++) {
+            const particle = document.createElement('span');
+            const angle = i * Math.PI * 2 / 16;
+            particle.textContent = symbols[i % symbols.length];
+            particle.style.setProperty('--x', `${effect !== 'incorrect' ? Math.cos(angle) * 175 : (i % 8 - 3.5) * 43}px`);
+            particle.style.setProperty('--y', `${effect !== 'incorrect' ? Math.sin(angle) * 145 : 45 + (i % 4) * 28}px`);
+            particle.style.setProperty('--spin', `${i % 2 ? 70 : -70}deg`);
+            particle.style.setProperty('--delay', `${(i % 4) * .08}s`);
+            particles.appendChild(particle);
+        }
+        popup.querySelector('.learn-success-card').prepend(particles);
+    }
+    $('chatEventIcon').textContent = icon;
+    $('chatEventText').textContent = text;
+    popup.classList.remove('hidden');
+    const card = popup.querySelector('.learn-success-card');
+    card.style.animation = 'none';
+    void card.offsetWidth;
+    card.style.animation = '';
+    chatEventTimer = setTimeout(hideChatEvent, effect ? 2400 : 1800);
+}
+
+async function evaluate(rating, chatId = lastChat) {
+    const area = $('evalarea');
+    const msg = $('evalmsg');
+    if (chatId == null) {
+        if (msg) msg.textContent = '評価するチャットがありません。';
+        return;
+    }
+    const buttons = [...area.querySelectorAll('.eval button')];
+    buttons.forEach(button => button.disabled = true);
+    if (msg) { msg.className = 'eval-status'; msg.textContent = '評価を保存しています…'; }
+    try {
+        const result = await post('/api/evaluate', { chat_id: chatId, rating });
+        if (!result.ok) throw new Error('評価が保存されませんでした。');
+        area.replaceChildren();
+        const status = document.createElement('p');
+        status.className = 'eval-status';
+        status.textContent = '評価を記録しました：' + rating;
+        area.appendChild(status);
+        const events = {
+            '正しい': ['👍', '正しい！', 'correct'],
+            '誤り': ['❌', '誤りを改善します', 'incorrect']
+        };
+        if (events[rating]) showChatEvent(...events[rating]);
+        if (rating === '誤り') {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn primary';
+            button.textContent = '再学習する';
+            button.addEventListener('click', () => toggleRelearn(true));
+            area.appendChild(button);
+        }
+        try {
+            await refresh();
+        } catch (refreshError) {
+            status.textContent += '（ステータス更新に失敗しました。画面を再読み込みしてください）';
+            console.error('ステータス更新エラー:', refreshError);
+        }
+    } catch (e) {
+        buttons.forEach(button => button.disabled = false);
+        if (msg) { msg.className = 'eval-error'; msg.textContent = '評価を保存できませんでした：' + e.message; }
+        console.error('評価の保存エラー:', e);
+    }
+}
+
+async function relearn() {
+    const correction = $('correction').value.trim();
+    const source = $('corrsource').value.trim();
+    const msg = $('relearnmsg');
+    if (!correction) { msg.textContent = '正しい情報を入力してください。'; return; }
+    if (lastChat == null) { msg.textContent = '再学習するチャットがありません。'; return; }
+    const button = $('relearnSubmit');
+    button.disabled = true;
+    msg.textContent = '';
+    try {
+        await post('/api/relearn', { chat_id: lastChat, correction, source });
+        toggleRelearn(false);
+        $('correction').value = '';
+        $('corrsource').value = '';
+        bubble('訂正内容を学習しました。次の回答から反映します。', 'ai');
+        showChatEvent('↻', '再学習しました！', 'relearn');
+        await refresh();
+    } catch (e) {
+        msg.textContent = '再学習に失敗しました: ' + e.message;
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function loadLessons() {
+    if ($('app').classList.contains('hidden')) return;
+    const ls = await api('/api/lessons');
+    $('lessonSelect').innerHTML = ls.map((x) =>
+        `<option value="${x.id}">${x.class_date} - ${esc(x.unit || "単元または節：未入力").slice(0, 35)}</option>`
+    ).join('') || '<option value="">学習記録がありません</option>';
+}
+
+async function makeQuiz() {
+    currentLesson = $('lessonSelect').value;
+    if (!currentLesson) return;
+    try {
+        const mode = $('quizMode').value;
+        currentQuiz = await api(
+            '/api/quiz?lesson_id=' + encodeURIComponent(currentLesson) + '&mode=' + mode
+        );
+        if (!currentQuiz.length) {
+            $('quizarea').textContent =
+                'この形式の問題を作れませんでした。学習内容・重要キーワードを登録してください。';
+            return;
+        }
+        quizSubmissionId = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+        $('quizarea').innerHTML = currentQuiz.map((x, i) => {
+            const input = x.type === 'choice'
+                ? `<div class="field">${x.options.map((opt, j) =>
+                    `<label style="display:block;margin:9px 0"><input type="radio" name="qa${i}" value="${j}"> ${esc(opt)}</label>`
+                ).join('')}</div>`
+                : `<textarea id="qa${i}" placeholder="ここに回答を記述" style="width:100%;min-height:90px;margin-top:8px"></textarea>`;
+            return (
+                `<div class="quizq">` +
+                `<b>Q${i + 1}. ${esc(x.q)}</b>${input}` +
+                `<div id="feedback${i}" class="hidden" style="margin-top:10px"></div>` +
+                `</div>`
+            );
+        }).join('') + '<div class="quiz-actions"><button type="button" class="btn ghost" onclick="downloadCurrentQuizPdf()">PDFダウンロード</button><button id="quizSubmit" class="btn primary" onclick="finishQuiz()">採点</button></div>';
+    } catch (e) {
+        $('quizarea').textContent = '問題を取得できませんでした: ' + e.message;
+    }
+}
+
+function closeQuizResult() {
+    $('quizResultPopup').classList.add('hidden');
+}
+
+async function finishQuiz() {
+    const submit = $('quizSubmit');
+    if (submit.disabled) return;
+    submit.disabled = true;
+    let score = 0;
+    let choiceCount = 0;
+    let textCount = 0;
+    const answeredQuestions = [];
+    currentQuiz.forEach((x, i) => {
+        const isChoice = x.type === 'choice';
+        const selected = isChoice ? document.querySelector(`input[name="qa${i}"]:checked`) : null;
+        const response = isChoice ? (selected ? Number(selected.value) : null) : $('qa' + i).value.trim();
+        const correct = isChoice && response === x.correct_index;
+        answeredQuestions.push({
+            question: x.q,
+            type: x.type,
+            response: isChoice ? (response === null ? '未回答' : x.options[response]) : (response || '未回答'),
+            correct_answer: x.answer,
+            result: isChoice ? (correct ? '正解' : '不正解') : '自己評価',
+            options: isChoice ? x.options : undefined
+        });
+        if (isChoice) {
+            choiceCount++;
+            if (correct) score++;
+        } else {
+            textCount++;
+        }
+        const fb = $('feedback' + i);
+        fb.classList.remove('hidden');
+        fb.replaceChildren();
+        const mark = document.createElement('span');
+        mark.className = 'quiz-result-mark ' + (isChoice ? (correct ? 'correct' : 'incorrect') : 'ungraded');
+        mark.textContent = isChoice ? (correct ? '○' : '×') : '—';
+        mark.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('strong');
+        label.textContent = isChoice ? (correct ? '正解' : '不正解') : '自己評価';
+        const detail = document.createElement('div');
+        detail.textContent = '模範解答: ' + x.answer + ' / 情報源: ' + (x.source || '未登録');
+        fb.append(mark, label, detail);
+        if (isChoice) {
+            document.querySelectorAll(`input[name="qa${i}"]`).forEach((el) => { el.disabled = true; });
+        } else {
+            $('qa' + i).disabled = true;
+        }
+    });
+    // 記述問題は自動判定できないため、選択問題のみを正解数に含める。
+    try {
+        const result = await post('/api/quiz/result', { lesson_id: currentLesson, score, total: choiceCount, questions: answeredQuestions, submission_id: quizSubmissionId });
+        $('quizResultPoints').textContent = `獲得ポイント：+${result.earned_points} pt`;
+        $('quizResultCount').textContent = choiceCount ? `${choiceCount}問中 ${score}問正解！` : '自動採点できる問題はありません';
+        $('quizResultNote').textContent = textCount ? `記述問題 ${textCount}問は模範解答と照合して自己評価してください。` : '各問題の○×を確認してください。';
+        $('quizResultPopup').classList.remove('hidden');
+        await refresh();
+    } catch (e) {
+        submit.disabled = false;
+        const error = document.createElement('p');
+        error.setAttribute('role', 'alert');
+        error.textContent = '採点結果を記録できませんでした: ' + e.message;
+        $('quizarea').appendChild(error);
+    }
+}
+
+async function loadHomeHistory() {
+    const box = $('homeHistory');
+    if (!box) return;
+    try {
+        const [h, lessons] = await Promise.all([api('/api/history'), api('/api/lessons')]);
+        const units = new Map(lessons.map(lesson => [String(lesson.id), lesson.unit || '']));
+        box.replaceChildren();
+        if (!h.length) {
+            box.textContent = 'まだ育成記録がありません。AIを育成するとここに表示されます。';
+            return;
+        }
+        for (const x of h) {
+            const article = document.createElement('article');
+            const title = document.createElement('b');
+            title.textContent = x.kind;
+            const date = document.createElement('small');
+            date.textContent = '  ' + String(x.created_at || '').replace('T', ' ');
+            const detail = document.createElement('p');
+            detail.textContent = summary(x, units);
+            article.append(title, date, detail);
+            box.appendChild(article);
+        }
+    } catch (e) {
+        box.textContent = '育成記録を読み込めませんでした。';
+        console.error(e);
+    }
+}
+
+let historyKind = 'all';
+function filterHistory(kind) {
+    historyKind = kind;
+    document.querySelectorAll('#historyFilters button').forEach(b => {
+        const active = b.dataset.kind === kind;
+        b.classList.toggle('primary', active); b.classList.toggle('ghost', !active);
+        b.setAttribute('aria-pressed', String(active));
+    });
+    const entries = [...$('historybox').querySelectorAll('.history-entry')];
+    entries.forEach(e => e.hidden = kind !== 'all' && e.dataset.kind !== kind);
+    $('historyEmpty').classList.toggle('hidden', !entries.length || entries.some(e => !e.hidden));
+}
+async function loadHistory() {
+    const [h, lessons] = await Promise.all([api('/api/history?all=1'), api('/api/lessons')]);
+    const units = new Map(lessons.map(lesson => [String(lesson.id), lesson.unit || '']));
+    const box = $('historybox');
+    box.replaceChildren();
+    $('historyEmpty').classList.add('hidden');
+    if (!h.length) {
+        box.innerHTML = '<div class="card">まだ育成記録がありません。</div>';
+        return;
+    }
+    for (const x of h) {
+        const entry = document.createElement('details');
+        entry.className = 'history-entry';
+        entry.dataset.kind = x.kind === 'テスト' ? '確認テスト' : x.kind;
+        const heading = document.createElement('summary');
+        const title = document.createElement('b');
+        title.textContent = x.kind;
+        const date = document.createElement('small');
+        date.textContent = '  ' + String(x.created_at || '').replace('T', ' ');
+        const preview = document.createElement('p');
+        preview.className = 'history-entry-preview';
+        preview.textContent = summary(x, units);
+        heading.append(title, date, preview);
+        const detail = document.createElement('div');
+        detail.className = 'history-entry-detail';
+        const data = x.data || {};
+        const fields = [];
+        const add = (label, value) => {
+            if (value !== undefined && value !== null && String(value).trim() !== '') {
+                fields.push([label, String(value)]);
+            }
+        };
+        if (x.kind === '学習') {
+            add('授業実施日', data.class_date);
+            add('Q1. 単元または節', data.unit || units.get(String(data.lesson_id ?? data.id)));
+            add('Q2. 本授業の学習内容', data.content);
+            add('Q3. 重要キーワード', data.keywords);
+            add('Q4. 重要事項', data.important);
+            add('Q5. 情報源', data.sources);
+        } else if (x.kind === 'チャット') {
+            const turns = Array.isArray(data.turns) ? data.turns : [data];
+            turns.forEach((turn) => {
+                add('あなた', turn.question);
+                add('AI', cleanChatAnswer(turn.answer));
+                add('評価', turn.rating ?? turn.evaluation);
+            });
+        } else if (x.kind === '再学習') {
+            add('訂正内容', data.correction);
+            add('情報源', data.source);
+        } else if (x.kind === '確認テスト' || x.kind === 'テスト') {
+            add('単元または節', data.unit || units.get(String(data.lesson_id)));
+            add('スコア', data.score != null && data.total != null ? `${data.score}/${data.total}` : '');
+            let questions = data.questions ?? data.answers ?? data.question_results;
+            if (typeof questions === 'string') {
+                try { questions = JSON.parse(questions); } catch { questions = null; }
+            }
+            if (Array.isArray(questions) && questions.length) {
+                questions.forEach((q, i) => {
+                    const question = q.question ?? q.q ?? '';
+                    const response = q.response ?? q.user_answer ?? '未回答';
+                    const answer = q.correct_answer ?? q.answer ?? '';
+                    const result = q.result ?? (q.is_correct === true ? '正解' : q.is_correct === false ? '不正解' : '自己評価');
+                    add(`問題 ${i + 1}`, `${question}\nあなたの解答: ${response}\n模範解答: ${answer}\n判定: ${result}`);
+                });
+            } else {
+                add('解答履歴', 'この記録には問題・解答データが保存されていません。');
+            }
+        }
+        if (!fields.length) fields.push(['記録内容', summary(x, units)]);
+        for (const [label, value] of fields) {
+            const item = document.createElement('p');
+            const name = document.createElement('strong');
+            name.textContent = label;
+            item.append(name, document.createElement('br'), document.createTextNode(value));
+            detail.appendChild(item);
+        }
+        if (x.kind === '学習') {
+            const pdfButton = document.createElement('button');
+            pdfButton.type = 'button';
+            pdfButton.className = 'btn ghost';
+            pdfButton.textContent = 'PDFダウンロード';
+            pdfButton.onclick = () => downloadLessonPdf({...data, unit: data.unit || units.get(String(data.lesson_id ?? data.id)) || ''});
+            detail.appendChild(pdfButton);
+        }
+        if (x.kind === '確認テスト' || x.kind === 'テスト') {
+            const button = document.createElement('button');
+            button.type = 'button'; button.className = 'btn ghost';
+            button.textContent = 'PDFダウンロード';
+            button.onclick = () => downloadQuizPdf([['実施日時', String(x.created_at || '').replace('T',' ')], ...fields]);
+            detail.appendChild(button);
+        }
+        entry.append(heading, detail);
+        box.appendChild(entry);
+    }
+    filterHistory(historyKind);
+}
+
+function summary(x, units = new Map()) {
+    const d = x.data || {};
+    if (x.kind === '学習') {
+        const unit = d.unit || units.get(String(d.lesson_id ?? d.id)) || '';
+        return [d.class_date, unit, d.content].filter(Boolean).join('\n');
+    }
+    if (x.kind === 'チャット') {
+        const count = d.turn_count || (Array.isArray(d.turns) ? d.turns.length : 1) || 1;
+        return 'あなた: ' + (d.question ?? d.turns?.[0]?.question ?? '') + `\n（全${count}往復）`;
+    }
+    if (x.kind === '再学習') return d.correction + ' / 出典: ' + (d.source || '未登録');
+    if (x.kind === '確認テスト' || x.kind === 'テスト') {
+        const unit = d.unit || units.get(String(d.lesson_id)) || '';
+        return [unit, `スコア ${d.score}/${d.total}`].filter(Boolean).join(' ');
+    }
+    return `スコア ${d.score}/${d.total}`;
+}
+
+function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[c]));
+}
+
+(async () => {
+    try {
+        await api('/api/me');
+        await loadAvatars();
+        $('auth').classList.add('hidden');
+        $('app').classList.remove('hidden');
+        await refresh();
+    } catch {}
+    $('date').value = todayDate();
+})();
+document.addEventListener('lesson-learned', onLessonLearned);
+</script>
+<div id="lessonPrintRoot"></div>
+</body>
+</html>
